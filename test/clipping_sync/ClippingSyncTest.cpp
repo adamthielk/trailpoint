@@ -14,7 +14,6 @@
 
 #include "BuildScratch.h"
 #include "clippings/ClippingSync.h"
-#include "sync/SyncRequest.h"
 
 namespace {
 constexpr const char* book = "/book.epub";
@@ -33,12 +32,6 @@ void reset() {
   fake::remoteResponse = "{\"cursor\":0,\"more\":false,\"items\":[]}";
   syncCredentials.enabled = true;
   syncCredentials.customHeaders.clear();
-}
-// Mirrors syncEngine::run for clippings alone.
-bool runClippings() {
-  if (!syncCredentials.enabled) return true;
-  SyncRequest sync;
-  return sync.ready() && clippingSync::run(sync, book, "hash");
 }
 void released() {
   auto* scratch = buildscratch::claim(32768);
@@ -74,7 +67,7 @@ void maximumTextRoundTrip() {
   fake::remoteResponse.clear();
   serializeJson(response, fake::remoteResponse);
   assert(fake::remoteResponse.size() > 24 * 1024);
-  assert(runClippings());
+  assert(clippingSync::run(book, "hash"));
   released();
   assert(fake::uploads.size() == 1);
   assert(fake::uploads.front().size() > 8 * 1024);
@@ -100,13 +93,13 @@ void everyRequestSendsAuthHeaders(const SyncCredentials::Header& custom, const s
 #endif
   add("kept");
   add("removed");
-  assert(runClippings());  // Probe, two uploads, pull.
+  assert(clippingSync::run(book, "hash"));  // Probe, two uploads, pull.
   released();
   assert(CLIPPINGS.loadForBook(book, "", "", "epub"));
   assert(CLIPPINGS.removeClippingAt(1));
   CLIPPINGS.unload();
   fake::uploads.clear();
-  assert(runClippings());  // Probe, delete, pull.
+  assert(clippingSync::run(book, "hash"));  // Probe, delete, pull.
   released();
   assert(fake::uploads.size() == 1);
   assert(fake::uploads.front().find("\"deleted\":1") != std::string::npos);
@@ -141,21 +134,21 @@ int main() {
     if (failure == 0) fake::failHttpAt = 0;
     if (failure == 1) fake::incomplete = true;
     if (failure == 2) fake::remoteResponse.assign(32768, 'x');
-    assert(!runClippings());
+    assert(!clippingSync::run(book, "hash"));
     released();
   }
   reset();
   fake::failAlloc = 0;
-  assert(!runClippings());
+  assert(!clippingSync::run(book, "hash"));
   released();
 #if defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3
   reset();
-  assert(!runClippings());  // Preserve the S3 heap guard.
+  assert(!clippingSync::run(book, "hash"));  // Preserve the S3 heap guard.
 #endif
   buildscratch::reclaim();
 #if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
   reset();
-  assert(!runClippings());  // Missing loan must fail safely.
+  assert(!clippingSync::run(book, "hash"));  // Missing loan must fail safely.
   assert(fake::requests == 0);
 #endif
   std::puts("Clipping sync tests passed");

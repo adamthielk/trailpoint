@@ -22,8 +22,8 @@
 //
 // Rows render through fui::list on the UiTabListActivity ring (0 = the sort
 // strip, 1..N = the books), which is what brings touch to rows and tabs. Titles
-// wrap to two lines and are ellipsized beyond that; only rows with a long
-// title grow taller.
+// are truncated to one line by the widget — more books on the screen, even if
+// half a name is hidden.
 //
 // Only the visible window of rows is materialized per render (strings and
 // ListItems for at most one page). The ordinary shelf therefore keeps one page

@@ -4,7 +4,6 @@
 #include <Epub/FootnoteEntry.h>
 #include <Epub/PageLink.h>
 #include <Epub/Section.h>
-#include <HalMemory.h>
 
 #include <atomic>
 #include <memory>
@@ -22,11 +21,6 @@
 #include "components/OptionPopup.h"
 
 class EpubReaderActivity final : public ReaderActivity {
-#ifdef BOARD_HAS_PSRAM
-  // Reused for this reader's lifetime; never consumes internal RAM.
-  HalMemory::PsramBuffer grayPlanes;
-  size_t grayPlaneCapacity = 0;
-#endif
   std::shared_ptr<Epub> epub;
   std::unique_ptr<Epub::SyncMetadata> vocabularyMetadata;
   std::unique_ptr<Section> section = nullptr;
@@ -105,6 +99,9 @@ class EpubReaderActivity final : public ReaderActivity {
   // be running on the panel. settleOverlayRefresh() must run before the
   // framebuffer is touched or another differential refresh is pushed.
   bool overlayRefreshPending = false;
+  // A deferred overlay refresh whose paint nobody has counted yet. Until it is,
+  // UiAppHost::revealed() is false and every tap on the menu is dropped.
+  bool overlayPaintPending = false;
   void pushOverlayRefresh();
   void settleOverlayRefresh();
   int autoTurnOption = 0;  // current auto page-turn rate index (More panel)
@@ -230,7 +227,7 @@ class EpubReaderActivity final : public ReaderActivity {
 
   void renderContents(std::unique_ptr<Page> page, int orientedMarginTop, int orientedMarginRight,
                       int orientedMarginBottom, int orientedMarginLeft);
-  bool drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
+  void drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
   void renderStatusBar() const;
   void applyOrientation(uint8_t orientation);
   void applyInitialOrientation() override;
@@ -267,7 +264,6 @@ class EpubReaderActivity final : public ReaderActivity {
   ~EpubReaderActivity() override;
 
   void loop() override;
-  void prepareForSleep() override;
   void render(RenderLock&& lock) override;
 
   bool pageTurn(bool isForward) override;

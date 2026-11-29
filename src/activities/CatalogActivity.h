@@ -36,9 +36,6 @@ class CatalogActivity : public UiListActivity {
   std::string errorMessage, statusMessage;
   size_t downloadProgress = 0, downloadTotal = 0;
   bool cancelDownload = false;
-  // Error status the server sent to the last downloadFile() GET; 0 when it
-  // sent none (success, no answer, or a local failure). Read it right after the call.
-  int lastDownloadStatus = 0;
 
   virtual void startBrowse() = 0;
   virtual void retryBrowse() { startBrowse(); }
@@ -59,15 +56,13 @@ class CatalogActivity : public UiListActivity {
            state == State::LOADING || state == State::DOWNLOADING || state == State::AUTH;
   }
   static bool wifiConnected();
-  // `detail` (e.g. "HTTP 404") follows the message when not empty.
-  void fail(StrId message, const std::string& detail = {});
+  void fail(StrId message);
   void beginLoading();
   void checkAndConnectWifi();
   void launchWifiSelection();
   void launchSearch();
   void beginDownload(const std::string& title);
-  // `detail` (e.g. "HTTP 404") follows the failure message when not empty.
-  void finishDownload(HttpDownloader::DownloadError result, const std::string& detail = {});
+  void finishDownload(HttpDownloader::DownloadError result);
   // postBody non-null turns the transfer into a POST of that body (e.g. an
   // LCP license to the fulfillment service), with postContentType as its
   // Content-Type. Same heap gating and cancel/progress pump either way.

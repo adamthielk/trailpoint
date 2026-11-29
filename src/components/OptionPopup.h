@@ -9,6 +9,7 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "RevealedInteractions.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -64,10 +65,11 @@ class OptionPopup {
     message = messageStr ? messageStr : "";
   }
 
-  void show(StrId titleId, std::vector<std::string> options, int currentIndex, std::function<void(int)> onSelect) {
+  void show(StrId titleId, const std::vector<std::string>& options, int currentIndex,
+            std::function<void(int)> onSelect) {
     title = I18N.get(titleId);
     headline.clear();
-    ownedStrings = std::move(options);
+    ownedStrings = options;
     activate(currentIndex, std::move(onSelect));
   }
 
@@ -79,11 +81,20 @@ class OptionPopup {
       // Interactions are registered on the render task; only route once the
       // first render after show() has populated the table (uiReady handshake).
       if (uiReady) {
+        // Ask the gate BEFORE routing, not after. A suppressed tap comes back
+        // from routePublished() as a default-constructed event, which is
+        // indistinguishable from "landed on nothing" -- and landing on nothing
+        // is what the outside-tap branch below reads as DISMISS. Falling
+        // through would turn a tap the panel could not have shown into a
+        // dismissal, which is the gate causing a wrong action rather than
+        // preventing one.
+        if (!interactions.publishedRoutable()) return true;
         const freeink::ui::ActionEvent event = interactions.routePublished(snap);
         if (event && event.action == ACTION_OPTION) {
           // Tap released on an option: select it, fire, dismiss.
           selectedIndex = event.value;
-          confirmSelection();
+          active = false;
+          if (onSelectCallback) onSelectCallback(selectedIndex.load());
           haptic_feedback::touchAction();
           requestUpdate();
           return true;
@@ -133,7 +144,7 @@ class OptionPopup {
   bool handleButtons(const bool previous, const bool next, const bool confirm, const bool back,
                      const std::function<void()>& requestUpdate) {
     if (!active) return false;
-    const int count = static_cast<int>(ownedStrings.size());
+    const int count = std::min<int>(ownedStrings.size(), MAX_OPTIONS);
     if (previous) {
       selectedIndex = (selectedIndex - 1 + count) % count;
       pendingScroll = 0;
@@ -147,7 +158,8 @@ class OptionPopup {
       requestUpdate();
       return true;
     } else if (confirm) {
-      confirmSelection();
+      active = false;
+      if (onSelectCallback) onSelectCallback(selectedIndex.load());
       requestUpdate();
       return true;
     } else if (back) {
@@ -188,12 +200,26 @@ class OptionPopup {
     // publishedData() aren't currently reading, so the loop task never sees
     // this table mid-rebuild — see publish() below and
     // InteractionBuffer::beginPublishCycle().
+    // Before beginPublishCycle() and before the Frame's constructor clears:
+    // the table still published at this moment is the one the panel has been
+    // showing, and that is what the next tap is measured against.
+    interactions.beginBuild();
     interactions.beginPublishCycle();
     fui::Frame<INTERACTION_CAPACITY> frame(target, device, noInput, interactions);
 
     const auto& metrics = UITheme::getInstance().getMetrics();
-    const int count = static_cast<int>(ownedStrings.size());
-    fui::DialogOption options[MAX_VISIBLE_OPTIONS];
+    const int totalOptions = static_cast<int>(ownedStrings.size());
+    const uint8_t count = static_cast<uint8_t>(totalOptions > MAX_OPTIONS ? MAX_OPTIONS : totalOptions);
+
+    const bool follow = followSelection.exchange(false);
+    const int selected = selectedIndex.load();
+    fui::DialogOption options[MAX_OPTIONS];
+    for (uint8_t i = 0; i < count; ++i) {
+      options[i].label = ownedStrings[i].c_str();
+      options[i].action = ACTION_OPTION;
+      options[i].value = static_cast<int16_t>(i);
+      options[i].state = (i == selected) ? fui::StateFocused : fui::StateNormal;
+    }
 
     fui::OptionDialogProps props;
     props.title = title.empty() ? nullptr : title.c_str();
@@ -205,7 +231,7 @@ class OptionPopup {
       props.messageText.maxLines = 6;
     }
     props.options = options;
-    props.optionCount = 1;
+    props.optionCount = count;
     props.verticalOptions = true;
     // Touch only: physical buttons stay on the legacy wrap/confirm path above,
     // so the buffer never competes with it for focus/confirm dispatch.
@@ -248,26 +274,19 @@ class OptionPopup {
                            fui::clampI16(safe.height)};
     const int16_t width =
         fui::clampI16(std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
+    props.visibleOptions = 1;
     const int singleOptionHeight = fui::optionDialogHeight(target, props, width);
     const int maxHeight = screen.height - metrics.optionPopupDialogSideMargin * 2;
-    const int visibleCount = std::clamp(1 + (maxHeight - singleOptionHeight) / (props.buttonHeight + props.gap), 1,
-                                        std::min(count, MAX_VISIBLE_OPTIONS));
-    const bool follow = followSelection.exchange(false);
-    const int selected = selectedIndex.load();
+    const int visibleCount =
+        std::clamp(1 + (maxHeight - singleOptionHeight) / (props.buttonHeight + props.gap), 1, static_cast<int>(count));
     if (follow) {
       firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
     }
-    const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
+    const int scroll = std::clamp(pendingScroll.exchange(0), -static_cast<int>(count), static_cast<int>(count));
     firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
     visibleOptions = visibleCount;
-    for (int row = 0; row < visibleCount; ++row) {
-      const int index = firstOption + row;
-      options[row].label = ownedStrings[index].c_str();
-      options[row].action = ACTION_OPTION;
-      options[row].value = index;
-      options[row].state = index == selected ? fui::StateFocused : fui::StateNormal;
-    }
-    props.optionCount = static_cast<uint8_t>(visibleCount);
+    props.firstOption = static_cast<uint8_t>(firstOption);
+    props.visibleOptions = static_cast<uint8_t>(visibleCount);
     const int16_t height = fui::optionDialogHeight(target, props, width);
     const fui::Rect dialogRect = fui::centeredRect(screen, fui::Size{width, height});
 
@@ -275,18 +294,6 @@ class OptionPopup {
     // option buttons win inside the dialog and the guard absorbs the rest.
     frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
     fui::optionDialog(frame, dialogRect, props);
-    if (visibleCount < count) {
-      constexpr int16_t barWidth = 4;
-      const int trackHeight = visibleCount * (props.buttonHeight + props.gap) - props.gap;
-      const int trackY = dialogRect.bottom() - props.padding.bottom - trackHeight;
-      const int16_t barX = fui::clampI16(dialogRect.right() - props.padding.right / 2 - barWidth / 2);
-      const int thumbHeight = std::max<int>(barWidth, trackHeight * visibleCount / count);
-      const int thumbY = trackY + (trackHeight - thumbHeight) * firstOption / (count - visibleCount);
-      target.fill({barX, fui::clampI16(trackY), barWidth, fui::clampI16(trackHeight)},
-                  fui::Paint::dither(fui::Color::LightGray));
-      target.fill({barX, fui::clampI16(thumbY), barWidth, fui::clampI16(thumbHeight)},
-                  fui::Paint::solid(fui::Color::Black));
-    }
     // Atomically make this generation the one handleInput() reads, now that
     // every hit() call for this frame is done.
     interactions.publish();
@@ -294,7 +301,6 @@ class OptionPopup {
   }
 
   bool isActive() const { return active; }
-  const char* optionLabel(int index) const { return ownedStrings[index].c_str(); }
 
   // Close without firing the callback (the surface under the popup is going
   // away, e.g. its host screen closes from outside the popup's own input).
@@ -304,21 +310,14 @@ class OptionPopup {
   }
 
  private:
-  // The render window and touch table only hold rows visible on screen.
-  static constexpr int MAX_VISIBLE_OPTIONS = 16;
-  static constexpr size_t INTERACTION_CAPACITY = MAX_VISIBLE_OPTIONS + 1;
+  // Bound the option array and touch table; +1 slot for the chrome guard.
+  static constexpr int MAX_OPTIONS = 16;
+  static constexpr size_t INTERACTION_CAPACITY = MAX_OPTIONS + 1;
   static constexpr freeink::ui::ActionId ACTION_OPTION = 1;
   static constexpr freeink::ui::ActionId ACTION_CHROME = 2;
 
-  void confirmSelection() {
-    active = false;
-    // A selection can open another popup, for example to display an error.
-    auto callback = std::move(onSelectCallback);
-    if (callback) callback(selectedIndex.load());
-  }
-
   void activate(int currentIndex, std::function<void(int)> onSelect) {
-    const int count = static_cast<int>(ownedStrings.size());
+    const int count = std::min<int>(ownedStrings.size(), MAX_OPTIONS);
     selectedIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : 0;
     firstOption = 0;
     visibleOptions = 1;
@@ -344,6 +343,6 @@ class OptionPopup {
   std::function<void(int)> onSelectCallback;
   // Written by the render task (frame registration), routed by the loop task;
   // uiReady closes the rebuild window exactly like UiListActivity::uiReady.
-  mutable freeink::ui::InteractionBuffer<INTERACTION_CAPACITY> interactions;
+  mutable paintclock::RevealedInteractions<INTERACTION_CAPACITY> interactions;
   mutable std::atomic<bool> uiReady{false};
 };

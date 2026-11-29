@@ -22,6 +22,10 @@ class HalClock {
   // Call after BoardConfig has selected the active device.
   void begin();
 
+  bool available() const { return _available; }
+  // Raw hardware-RTC readout, uncached; diagnostics (the dev bridge's DATE).
+  bool raw(Rtc::DateTime& dt) const { return _available && _sdkRtc.now(dt); }
+
   // True if an RTC is present on this device
   bool isAvailable() const { return _available; }
 
@@ -33,6 +37,10 @@ class HalClock {
   // Current wall-clock time in the configured timezone.
   // Returns false if RTC is not available.
   bool localTime(struct tm& out) const;
+
+  // Get current local hour (0-23) and minute (0-59).
+  // Returns false if RTC is not available.
+  bool getTime(uint8_t& hour, uint8_t& minute) const;
 
   // Format the local time into a caller-provided buffer.
   // 24h mode produces "HH:MM" (needs >=6 bytes); 12h mode produces "H:MM AM"/"HH:MM PM" (needs >=9 bytes).

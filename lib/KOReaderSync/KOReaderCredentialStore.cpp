@@ -9,6 +9,13 @@ namespace {
 // Default sync server URL. crosspoint-sync speaks the full KOSync protocol, so
 // pointing at any other kosync server (e.g. https://sync.koreader.rocks:443)
 // still works via the custom server URL setting.
+//
+// FORK NOTE: this is upstream's server, running on upstream's infrastructure,
+// and CrossPlay inherits it so that flashing this over CrossPoint does not
+// silently orphan someone's existing sync. It is left alone rather than
+// repointed for that reason, but it means reading positions leave this device
+// for a host neither the user nor upstream chose on our behalf, so the site and
+// the README say so out loud rather than leaving it to be discovered here.
 constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
 
 // Default before config version 2. Configs saved without a version stamp and an
@@ -28,7 +35,6 @@ void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
   doc["matchMethod"] = static_cast<uint8_t>(getMatchMethod());
   doc["sendMetadata"] = getSendMetadata();
   doc["syncClippings"] = getSyncClippings();
-  doc["syncOnSleep"] = getSyncOnSleep();
   doc["syncBehavior"] = static_cast<uint8_t>(getSyncBehavior());
   JsonArray headers = doc["headers"].to<JsonArray>();
   for (const auto& header : customHeaders) {
@@ -87,7 +93,6 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   }
   setSendMetadata(doc["sendMetadata"] | false);
   setSyncClippings(doc["syncClippings"] | false);
-  setSyncOnSleep(doc["syncOnSleep"] | false);
 
   size_t headerIndex = 0;
   for (JsonObjectConst headerObj : doc["headers"].as<JsonArrayConst>()) {
@@ -143,6 +148,13 @@ std::string KOReaderCredentialStore::getBasicAuthorization() const {
 }
 
 bool KOReaderCredentialStore::hasCredentials() const { return !username.empty() && !password.empty(); }
+
+void KOReaderCredentialStore::clearCredentials() {
+  username.clear();
+  password.clear();
+  saveToFile();
+  LOG_DBG("KRS", "Cleared KOReader credentials");
+}
 
 void KOReaderCredentialStore::setServerUrl(const std::string& url) {
   serverUrl = url;

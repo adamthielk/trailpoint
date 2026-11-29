@@ -81,7 +81,8 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   xSemaphoreGive(modeMutex);
 }
 
-void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton) const {
+[[noreturn]] void HalPowerManager::startDeepSleep(HalGPIO& gpio, const uint64_t timerWakeMicros,
+                                                  const bool wakeOnHeldButton) const {
 #if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_PICCO
   // The frontlight driver and touch share I2C; turn the light off before touch
   // releases the bus. On Picco this also puts the TMA525C to sleep.
@@ -156,11 +157,12 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
 
   if (wakeOnHeldButton) {
     freeink::PowerManager::armPowerButtonWakeup();
+    freeink::PowerManager::armTimerWakeup(timerWakeMicros);
     freeink::PowerManager::deepSleep();
   }
   // Waits for the power button to be physically released (so holding it doesn't
   // immediately wake the device again), then arms the wake source and sleeps.
-  freeink::PowerManager::deepSleepUntilPowerButton();
+  freeink::PowerManager::deepSleepUntilPowerButtonOrTimer(timerWakeMicros);
 }
 
 #if FREEINK_DEVICE_PICCO
@@ -199,11 +201,6 @@ bool HalPowerManager::holdWhileUsbPowered(HalGPIO& gpio, void (*onStatus)(bool c
   return false;
 }
 #endif
-
-bool HalPowerManager::readBatteryPercentage(uint16_t& percent) const {
-  static const BatteryMonitor battery;
-  return battery.readPercentageChecked(percent);
-}
 
 uint16_t HalPowerManager::getBatteryPercentage() const {
   static const BatteryMonitor battery;

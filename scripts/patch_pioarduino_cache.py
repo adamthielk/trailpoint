@@ -117,6 +117,4 @@ if rebuild and not board.get("build.esp-idf.sdkconfig_path", ""):
         resolved.unlink()
         print(f"Reset generated SDK configuration: {resolved.name}")
 
-# Skeleton-only targets install their framework directory during the core build.
-if request_file.parent.is_dir():
-    request_file.write_text(cache_request + "\n", encoding="utf-8")
+request_file.write_text(cache_request + "\n", encoding="utf-8")

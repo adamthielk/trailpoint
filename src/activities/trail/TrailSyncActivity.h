@@ -14,6 +14,7 @@ class TrailSyncActivity final : public Activity {
   explicit TrailSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("TrailSync", renderer, mappedInput) {}
 
+  static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
   void onEnter() override;
   void onExit() override;
   void loop() override;
@@ -21,7 +22,7 @@ class TrailSyncActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum State { WAITING_WIFI, SYNCING, SUCCESS, NO_CONFIG, NO_WIFI, LOW_MEMORY, FAILED };
+  enum State { WAITING_WIFI, SYNCING, SUCCESS, NO_CONFIG, NO_WIFI, LOW_MEMORY, FAILED, BLOCKED, LEAVING };
   State state = WAITING_WIFI;
   StrId stepLabel = StrId::STR_TRAIL_SYNCING;
   int booksOk = 0;

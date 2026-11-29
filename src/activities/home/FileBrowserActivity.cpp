@@ -387,15 +387,10 @@ void FileBrowserActivity::showEntryActions() {
     return;
   }
 
-  const std::string& entry = files[nav.selected];
-  const bool isDirectory = entry.back() == '/';
-  const int nameLength = static_cast<int>(isDirectory ? entry.size() - 1 : entry.size());
-  snprintf(fileNameBuffer.get(), NAME_BUFFER_SIZE, "%.*s", nameLength, entry.c_str());
-  utf8ComposeNfcInPlace(fileNameBuffer.get());
-
-  const char* fileActionOptions[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_RENAME)};
-  RenderLock lock(*this);
-  optionPopup.show("", fileNameBuffer.get(), fileActionOptions, isDirectory ? 2 : 3, /*currentIndex=*/0,
+  const bool isDirectory = files[nav.selected].back() == '/';
+  static constexpr StrId FILE_OPTIONS[] = {StrId::STR_OPEN, StrId::STR_DELETE, StrId::STR_RENAME};
+  static constexpr StrId DIRECTORY_OPTIONS[] = {StrId::STR_OPEN, StrId::STR_DELETE};
+  optionPopup.show(StrId::STR_FILENAME, isDirectory ? DIRECTORY_OPTIONS : FILE_OPTIONS, isDirectory ? 2 : 3, 0,
                    [this](const int index) {
                      if (index == 0) {
                        activateSelected();
@@ -405,7 +400,6 @@ void FileBrowserActivity::showEntryActions() {
                        startRename();
                      }
                    });
-  lock.unlock();
   requestUpdate();
 }
 
@@ -511,7 +505,6 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
     return;
   }
 
-  sleepImageChanged(newPath.c_str());
   RECENT_BOOKS.updatePath(oldPath, newPath, oldCachePath, newCachePath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;
@@ -625,7 +618,11 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   {
     const int pathLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
     const fui::Rect band = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
-    screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
+    // fork-local seam: edge to edge, as the header's rule is. Clipped to the
+    // bezel's safe area it stopped 3px short of both sides and read as an inset
+    // that went wrong.
+    screen.target().fill(fui::Rect{0, band.y, static_cast<int16_t>(renderer.getScreenWidth()), 3},
+                         fui::Paint::solid(fui::Color::Black));
     const int pathY =
         band.y + metrics.verticalSpacing / 2 + (band.height - metrics.verticalSpacing / 2 - pathLineHeight) / 2;
     const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;

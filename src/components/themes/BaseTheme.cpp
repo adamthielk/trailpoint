@@ -18,6 +18,7 @@
 #include "RecentBooksStore.h"
 #include "clippings/SelectionGeometry.h"
 #include "components/HeaderBackTapTarget.h"
+#include "components/HeaderLayoutRecord.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -35,6 +36,9 @@ void BaseTheme::setCheckboxRow(freeink::ui::ListItem& item, const bool checked) 
 
 // Internal constants
 namespace {
+constexpr int homeMenuMargin = 20;
+constexpr int homeMarginTop = 30;
+constexpr int subtitleY = 738;
 constexpr int bookmarkStatusIconWidth = 16;
 constexpr int bookmarkStatusIconHeight = 14;
 constexpr int bookmarkStatusIconGap = 4;
@@ -316,13 +320,10 @@ void BaseTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* top
   }
 }
 
-namespace {
-// headerBand moves the band's top edge by this amount so the status row starts
-// at HEADER_STATUS_TOP on every theme. Bezel clearance stays in headerOffsetY.
-int headerBandTopShift() { return BaseTheme::HEADER_STATUS_TOP - UITheme::getInstance().getMetrics().topPadding; }
-}  // namespace
-
-int BaseTheme::headerStatusInset() { return HEADER_STATUS_EDGE_INSET; }
+// Slightly inside the side padding: the battery's boxed glyph and the clock
+// digits read wider than text/cover ink on the same line, so flush placement
+// looks like it overhangs the content columns.
+int BaseTheme::headerStatusInset() { return UITheme::getInstance().getMetrics().headerSidePadding + 4; }
 
 void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::HeaderProps& props) {
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
@@ -344,58 +345,45 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
     snprintf(percentText, sizeof(percentText), "%u%%", static_cast<unsigned>(percentage));
     status.battery.label = percentText;
   }
-  status.battery.glyphWidth = 16;
-  status.battery.glyphHeight = 12;
+  status.battery.glyphWidth = static_cast<int16_t>(metrics.batteryWidth);
+  status.battery.glyphHeight = static_cast<int16_t>(metrics.batteryHeight);
   status.battery.gap = batteryPercentSpacing;
-  status.batteryLeft = false;
+  status.batteryLeft = metrics.headerBatterySide == 1;
   status.edgeInset = static_cast<int16_t>(headerStatusInset());
 
-  // Header chrome geometry uses Lyra's fixed status strip: battery top-right,
-  // clock top-left. Themes cannot reposition either indicator.
+  // Header chrome geometry. Status lives on the theme's thin top strip in
+  // fixed corners — battery top-right, a corner clock (headerClockCentered =
+  // false) top-left, a centered clock top-center — and never repositions.
   // The content row (title, back arrow, trailing action buttons) centers on
   // the region between the strip and the band bottom, so its padding reads
   // as balanced under the status line rather than against the full band.
-  // Text hangs low in its line cell; the icon buttons drop to the centre of
-  // the title font's capitals to align with the glyphs the user sees.
+  // Text hangs low in its line cell by the font's internal leading; the icon
+  // buttons drop by that amount to align with the glyphs the user sees.
   // Buttons keep a standard square (a band-8 button dwarfs its 24px icon);
   // the boxes are invisible and minTouchSize pads the tap target.
   constexpr int16_t headerButtonSize = 48;
   const int16_t bandHeight = static_cast<int16_t>(metrics.headerHeight);
-  const int16_t strip = HEADER_STATUS_HEIGHT;
+  const int16_t strip = static_cast<int16_t>(metrics.batteryBarHeight);
   const int titleFontId = uiScaleSpec().titleFontId;
-  int16_t opticalDrop = 0;
-  const auto titleFont = renderer.getFontMap().find(titleFontId);
-  if (titleFont != renderer.getFontMap().end()) {
-    const EpdFontData* face = titleFont->second.getData(EpdFontFamily::REGULAR);
-    const auto capital = titleFont->second.getGlyph('H', EpdFontFamily::REGULAR);
-    if (capital && face->advanceY > 0) {
-      // Twice the distance from the line cell's centre to the capital's, in
-      // the font's own pixels, then rounded into the renderer's line height.
-      const int drop2 = 2 * (face->ascender - capital->top) + capital->height - face->advanceY;
-      opticalDrop =
-          static_cast<int16_t>((drop2 * renderer.getLineHeight(titleFontId) + face->advanceY) / (2 * face->advanceY));
-    }
-  }
+  const int16_t opticalDrop =
+      static_cast<int16_t>((renderer.getLineHeight(titleFontId) - renderer.getTextHeight(titleFontId)) / 2);
   props.leadingSize = headerButtonSize;
   props.trailingSize = headerButtonSize;
   props.leadingStyles = freeink::ui::plainStyles(freeink::ui::Paint::solid(freeink::ui::Color::Black));
-  // Only the status row moves to the shared slot. The title and buttons keep
-  // the theme's own layout: they center below the theme's strip height, and
-  // the band-top shift is taken back out (in full for the top-relative
-  // buttons, half for the band-centered title).
-  const int16_t contentStrip = static_cast<int16_t>(metrics.batteryBarHeight);
-  const int shift = headerBandTopShift();
-  props.actionOffsetY =
-      static_cast<int16_t>(contentStrip + (bandHeight - contentStrip - headerButtonSize) / 2 - 4 + opticalDrop - shift);
-  // headerBand lowers only the band's top edge by headerOffsetY, which moves a
-  // centered title half as far as the buttons; the second half goes here.
-  props.titleOffsetY = static_cast<int16_t>(contentStrip / 2 + (BoardConfig::ACTIVE.headerOffsetY - shift) / 2);
+  props.actionOffsetY = static_cast<int16_t>(strip + (bandHeight - strip - headerButtonSize) / 2 - 4 + opticalDrop);
+  // Shift the title's band-centered box down by half the strip: its center
+  // lands on the below-strip region's midline with the buttons.
+  // headerBand lowers only the band's top edge, which moves a centered title
+  // half as far as the buttons; the second half keeps the title on their line.
+  props.titleOffsetY = static_cast<int16_t>(strip / 2 + BoardConfig::ACTIVE.headerOffsetY / 2);
   status.stripHeight = strip;
-  status.clockCentered = false;
+  status.clockCentered = metrics.headerClockCentered;
 
-  // The user's setting alone controls the clock; themes cannot hide or center it.
+  // Header clock, opposite the battery, on every screen that draws this band
+  // (SETTINGS.clockShowInHeader). Themes whose title layout has no room for
+  // the clock's left reserve opt out via headerShowsClock.
   static char clockText[10];
-  if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
+  if (metrics.headerShowsClock && SETTINGS.clockShowInHeader && halClock.isAvailable() &&
       halClock.formatTime(clockText, sizeof(clockText), SETTINGS.clockFormat == 1)) {
     status.clockText = clockText;
   }
@@ -407,11 +395,9 @@ freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freei
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   const auto l = static_cast<int16_t>(left);
   const auto r = static_cast<int16_t>(right);
-  // Move the top edge to the shared status slot without moving the header's
-  // bottom edge or changing the available content area below it.
-  const int16_t shift = static_cast<int16_t>(headerBandTopShift());
-  const int16_t offset = static_cast<int16_t>(BoardConfig::ACTIVE.headerOffsetY + shift);
+  const int16_t offset = BoardConfig::ACTIVE.headerOffsetY;
   props.bleed = freeink::ui::Insets{0, r, 0, l};
+  // Only the status line sits up in the rounded corners; it alone gets their clearance.
   const int corner = BoardConfig::ACTIVE.cornerRadius;
   props.status.edgeInset = static_cast<int16_t>(props.status.edgeInset + std::max(0, corner - std::min(left, right)));
   return freeink::ui::Rect{static_cast<int16_t>(rect.x + l), static_cast<int16_t>(rect.y + offset),
@@ -450,10 +436,28 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
                                     fui::Rect{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y),
                                               static_cast<int16_t>(rect.width), static_cast<int16_t>(rect.height)},
                                     props);
+  // Outlives the fui::header() call below that reads props.title.
+  std::string fittedTitle;
   if (rect.height < UITheme::getInstance().getMetrics().headerHeight) {
     // Short bands (home) are not split into strip + content row: the title
     // centers on the band, clear of the band's bottom edge.
     props.titleOffsetY = 0;
+    // fork-local seam: centred on the band, the title shares its row with the
+    // battery, and the header only reserved the battery's own width: RoundedRaff
+    // ran a book title to 9px of "100%". It stops a full side padding short.
+    if (title != nullptr) {
+      const auto& status = props.status;
+      int batteryWidth = status.battery.glyphWidth + status.edgeInset;
+      if (status.battery.label != nullptr) {
+        batteryWidth += renderer.getTextWidth(SMALL_FONT_ID, status.battery.label) + status.battery.gap;
+      }
+      const int headerPadding = UITheme::getInstance().getMetrics().headerSidePadding;
+      const int available = band.width - headerPadding - batteryWidth - headerPadding;
+      if (available > 0 && renderer.getTextWidth(spec.titleFontId, title, EpdFontFamily::BOLD) > available) {
+        fittedTitle = renderer.truncatedText(spec.titleFontId, title, available, EpdFontFamily::BOLD);
+        props.title = fittedTitle.c_str();
+      }
+    }
   }
   // Tappable back button leading the band on touch boards, so every pushed
   // screen offers a visible way out beside the edge-swipe gesture. This frame
@@ -473,37 +477,29 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
   props.borderEdges = fui::EdgeBottom;
   props.titleText = tokens.titleText;
   props.titleText.align = tokens.headerTitleAlign;
-  // Compact Home titles use a 12px visible gap below the clock. Centering
-  // font line boxes in the short band does not achieve this because the clock
-  // and title have different ink metrics, especially on inset panels.
-  // Adjust only the title, never the clock, band bottom, cover, or menu.
-  if (title && props.status.clockText && rect.height < UITheme::getInstance().getMetrics().headerHeight &&
-      props.titleText.align == fui::TextAlign::Left) {
-    const fui::Rect clockInk =
-        ui.target.inkBounds(props.status.battery.text.font, props.status.clockText, props.status.battery.text);
-    const fui::Rect titleInk = ui.target.inkBounds(props.titleText.font, title, props.titleText);
-    const int clockTop = band.y + (props.status.stripHeight - clockInk.height) / 2;
-    const int titleTop = band.y + (band.height - ui.target.lineHeight(props.titleText.font)) / 2 + titleInk.y;
-    // Reserve six pixels under the visible title before the cover tile starts.
-    constexpr int clockTitleGap = 12;
-    const int targetTop = std::min(clockTop + clockInk.height + clockTitleGap, band.bottom() - titleInk.height - 6);
-    props.titleOffsetY = static_cast<int16_t>(std::max(0, targetTop - titleTop));
+  // fork-local seam: a centred title shares its line with the right-hand label
+  // (Wi-Fi's "2 networks found"), and centred it is truncated to make room
+  // ("Wi-Fi Netw..."). When the two would meet, the title moves to the start
+  // of the band, where it fits; Lyra and RoundedRaff place it there anyway.
+  if (title != nullptr && subtitle != nullptr && props.titleText.align == fui::TextAlign::Center) {
+    const int titleWidth = renderer.getTextWidth(spec.titleFontId, title, EpdFontFamily::BOLD);
+    const int labelWidth = renderer.getTextWidth(SMALL_FONT_ID, subtitle);
+    const int centreRight = band.x + band.width / 2 + titleWidth / 2;
+    const int labelLeft = band.x + band.width - tokens.headerSidePadding - labelWidth;
+    if (centreRight + tokens.headerSidePadding > labelLeft) props.titleText.align = fui::TextAlign::Left;
   }
   props.subtitleText = tokens.smallText;
   props.styles = tokens.popup;
   props.sidePadding = tokens.headerSidePadding;
-  // Align compact Home book titles with the clock's actual left inset.
-  // Keep other headers and centered titles on their existing theme padding.
-  if (title && rect.height < UITheme::getInstance().getMetrics().headerHeight &&
-      props.titleText.align == fui::TextAlign::Left) {
-    props.sidePadding = props.status.edgeInset;
-  }
   // Underline only under a titled header: an untitled band (Lyra home screen)
   // historically drew no rule, and the old themes keyed the line on the title.
   if (title != nullptr && props.styles.normal.border.kind == fui::PaintKind::None && tokens.headerUnderline > 0) {
     props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
     props.styles.normal.borderWidth = tokens.headerUnderline;
   }
+  // fork-local seam: apps that draw their own words in this band read the row
+  // from here (HeaderLayoutRecord.h).
+  props.layoutOut = &HeaderLayoutRecord::last;
   fui::header(ui.frame, band, props);
 }
 
@@ -531,7 +527,7 @@ void BaseTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char
 // TODO: Refactor method to make it cleaner, split into smaller methods
 void BaseTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
                                     const int selectorIndex, bool& coverRendered, bool& coverBufferStored,
-                                    bool& bufferRestored, std::function<bool()> storeCoverBuffer, int) const {
+                                    bool& bufferRestored, std::function<bool()> storeCoverBuffer) const {
   const bool hasContinueReading = !recentBooks.empty();
   const bool bookSelected = hasContinueReading && selectorIndex == 0;
 
@@ -581,6 +577,12 @@ void BaseTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
   bookX = rect.x + (rect.width - bookWidth) / 2;
   const int bookY = rect.y;
   const int bookHeight = baseHeight;
+  // fork-local seam: the cover art stops above the "Continue Reading" band
+  // instead of running under it. Laid over the art, the band cut through
+  // whatever the cover printed there (a Gutenberg caption's letter tops showed
+  // above it); the art is cropped 1:1 by that much at its foot instead.
+  constexpr int continuePadding = 6;
+  const int continueBandHeight = hasContinueReading ? renderer.getLineHeight(UI_10_FONT_ID) + continuePadding : 0;
 
   // Bookmark dimensions (used in multiple places)
   const int bookmarkWidth = bookWidth / 8;
@@ -606,7 +608,7 @@ void BaseTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
 
           // The card matches the cover aspect except when width-capped; fill
           // the card 1:1 and crop the overflow rather than rescale the dither.
-          drawCoverThumbFill(renderer, bitmap, Rect{bookX, bookY, bookWidth, bookHeight});
+          drawCoverThumbFill(renderer, bitmap, Rect{bookX, bookY, bookWidth, bookHeight - continueBandHeight});
 
           // Draw border around the card
           renderer.drawRect(bookX, bookY, bookWidth, bookHeight);
@@ -735,15 +737,18 @@ void BaseTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
     if (coverRendered) {
       // Draw box behind "Continue Reading" text (inverted when selected: black box instead of white)
       const char* continueText = tr(STR_CONTINUE_READING);
-      const int continueTextWidth = renderer.getTextWidth(UI_10_FONT_ID, continueText);
-      constexpr int continuePadding = 6;
-      const int continueBoxWidth = continueTextWidth + continuePadding * 2;
-      const int continueBoxHeight = renderer.getLineHeight(UI_10_FONT_ID) + continuePadding;
-      const int continueBoxX = rect.x + (rect.width - continueBoxWidth) / 2;
-      const int continueBoxY = continueY - continuePadding / 2;
+      // fork-local seam: a band across the whole cover rather than a box the
+      // width of the words. Sized to the text, the cover's own printing showed
+      // either side of it (a Gutenberg imprint read as "...Reading iberg").
+      const int continueBoxWidth = bookWidth;
+      const int continueBoxHeight = continueBandHeight;
+      const int continueBoxX = bookX;
+      // On the cover's bottom edge: floated above it, a strip of art showed
+      // underneath and the band cut the cover's frame in two.
+      const int continueBoxY = bookY + bookHeight - continueBoxHeight;
       renderer.fillRect(continueBoxX, continueBoxY, continueBoxWidth, continueBoxHeight, bookSelected);
       renderer.drawRect(continueBoxX, continueBoxY, continueBoxWidth, continueBoxHeight, !bookSelected);
-      renderer.drawCenteredText(UI_10_FONT_ID, continueY, continueText, !bookSelected);
+      renderer.drawCenteredText(UI_10_FONT_ID, continueBoxY + continuePadding / 2, continueText, !bookSelected);
     } else {
       renderer.drawCenteredText(UI_10_FONT_ID, continueY, tr(STR_CONTINUE_READING), !bookSelected);
     }
@@ -777,19 +782,23 @@ int BaseTheme::getMenuRowHeight(const GfxRenderer&) const { return UITheme::getI
 
 void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                const std::function<std::string(int index)>& buttonLabel,
-                               const std::function<UIIcon(int index)>& rowIcon) const {
+                               const std::function<UIIcon(int index)>& rowIcon, const int rowSpacing,
+                               const int rowHeight) const {
+  // -1 means "use this theme's own"; HomeActivity passes tighter values when
+  // its rows would otherwise run off the panel (fork-local seam).
+  const int spacing = rowSpacing >= 0 ? rowSpacing : BaseMetrics::values.menuSpacing;
+  const int height = rowHeight > 0 ? rowHeight : BaseMetrics::values.menuRowHeight;
   for (int i = 0; i < buttonCount; ++i) {
-    const int tileY = BaseMetrics::values.verticalSpacing + rect.y +
-                      static_cast<int>(i) * (BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing);
+    const int tileY = BaseMetrics::values.verticalSpacing + rect.y + static_cast<int>(i) * (height + spacing);
 
     const bool selected = selectedIndex == i;
 
     if (selected) {
       renderer.fillRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,
-                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);
+                        rect.width - BaseMetrics::values.contentSidePadding * 2, height);
     } else {
       renderer.drawRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,
-                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);
+                        rect.width - BaseMetrics::values.contentSidePadding * 2, height);
     }
 
     std::string labelStr = buttonLabel(i);
@@ -797,8 +806,7 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     const int textWidth = renderer.getTextWidth(UI_10_FONT_ID, label);
     const int textX = rect.x + (rect.width - textWidth) / 2;
     const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-    const int textY =
-        tileY + (BaseMetrics::values.menuRowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text
+    const int textY = tileY + (height - lineHeight) / 2;  // vertically centered assuming y is top of text
     // Invert text when the tile is selected, to contrast with the filled background
     renderer.drawText(UI_10_FONT_ID, textX, textY, label, selectedIndex != i);
   }

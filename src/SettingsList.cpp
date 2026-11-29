@@ -19,6 +19,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     values[CrossPointSettings::BLANK] = StrId::STR_NONE_OPT;
     values[CrossPointSettings::QUICK_RESUME] = StrId::STR_QUICK_RESUME;
     values[CrossPointSettings::TRANSPARENT_CUSTOM] = StrId::STR_TRANSPARENT;
+    values[CrossPointSettings::NOTE] = StrId::STR_SLEEP_NOTE;  // CrossPlay
     values[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
     return values;
   }();
@@ -104,12 +105,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_EMBEDDED_STYLE, &CrossPointSettings::embeddedStyle, "embeddedStyle",
                            StrId::STR_CAT_READER)
            .withTextSettings());
-#if CROSSPOINT_VECTOR_FONTS
-  emit(SettingInfo::Enum(StrId::STR_PUBLISHER_FONTS, &CrossPointSettings::publisherFonts,
-                         {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS, StrId::STR_PUBLISHER_FONTS_ALL},
-                         "publisherFonts", StrId::STR_CAT_READER)
-           .withTextSettings());
-#endif
   emit(SettingInfo::Toggle(StrId::STR_FOCUS_READING, &CrossPointSettings::focusReadingEnabled, "focusReadingEnabled",
                            StrId::STR_CAT_READER)
            .withTextSettings());
@@ -224,6 +219,28 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            "removeReadBooksFromRecents", StrId::STR_CAT_SYSTEM));
   emit(SettingInfo::Toggle(StrId::STR_MOVE_FINISHED_TO_READ, &CrossPointSettings::moveFinishedToReadFolder,
                            "moveFinishedToReadFolder", StrId::STR_CAT_SYSTEM));
+  // The stored key keeps the heartbeat-era name on purpose: a device
+  // whose owner turned that off must not come back on under a new key.
+  emit(SettingInfo::Toggle(StrId::STR_DEVICE_REPORT, &CrossPointSettings::deviceReport, "heartbeat",
+                           StrId::STR_CAT_SYSTEM));
+  // Placed last by SettingsActivity, after the action rows, not by this
+  // declaration order: it is the one setting that opens the device to
+  // the network, so it should not sit next to a reading preference.
+  emit(SettingInfo::Toggle(StrId::STR_DEV_MODE, &CrossPointSettings::devMode, "devMode", StrId::STR_CAT_SYSTEM));
+
+  // Trivia ships international by default; this opts a US player back into
+  // the US-centric questions. Persisted + web-exposed, but CATEGORY-LESS
+  // so it does not render in the device's Settings screen: it is one
+  // app's option, and it now lives on TRIVIA's own SETTINGS screen
+  // (triviaui::buildSettings). CrossPoint owns the reader, the keyboard
+  // and the system; a CrossPlay app's options belong inside that app.
+  //
+  // The key stays "triviaShowUsCentric" and the value stays in
+  // CrossPointSettings on purpose. Both shipped in v1.12.29 and are
+  // already saved on devices, so moving either would silently discard a
+  // preference somebody had chosen. Only the surface moved.
+  emit(SettingInfo::Toggle(StrId::STR_TRIVIA_US_CENTRIC, &CrossPointSettings::triviaShowUsCentric,
+                           "triviaShowUsCentric"));
 
   // OPDS download folder: persisted + web-exposed, but category-less so it
   // is hidden from the on-device Settings screen (edited via OPDS UI).
@@ -338,15 +355,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
         KOREADER_STORE.saveToFile();
       },
       "koSyncClippings", StrId::STR_KOREADER_SYNC));
-  emit(SettingInfo::DynamicEnum(
-      StrId::STR_SYNC_ON_SLEEP, {StrId::STR_STATE_OFF, StrId::STR_STATE_ON},
-      [] { return static_cast<uint8_t>(KOREADER_STORE.getSyncOnSleep()); },
-      [](uint8_t v) {
-        if (KOREADER_STORE.getSyncOnSleep() == (v != 0)) return;
-        KOREADER_STORE.setSyncOnSleep(v != 0);
-        KOREADER_STORE.saveToFile();
-      },
-      "koSyncOnSleep", StrId::STR_KOREADER_SYNC));
   // --- Status Bar Settings (web-only, uses StatusBarSettingsActivity) ---
   emit(SettingInfo::Toggle(StrId::STR_CHAPTER_PAGE_COUNT, &CrossPointSettings::statusBarChapterPageCount,
                            "statusBarChapterPageCount", StrId::STR_CUSTOMISE_STATUS_BAR));

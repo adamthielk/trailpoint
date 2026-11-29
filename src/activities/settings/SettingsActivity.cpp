@@ -20,6 +20,7 @@
 #include "ClearCacheActivity.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
+#include "DeveloperModeActivity.h"
 #include "FontDownloadActivity.h"
 #include "HomeButtonSettingsActivity.h"
 #include "KOReaderSettingsActivity.h"
@@ -109,6 +110,15 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
 
 // Device-only action rows added per section, beyond the shared list.
 constexpr size_t EXTRA_ROWS_PER_SECTION = 6;
+
+// CrossPlay's own General rows. Both are DEVICE-wide: what the device reports,
+// and whether it accepts firmware over Wi-Fi. An app's own option never
+// belongs here -- triviaShowUsCentric is category-less, so it never reaches a
+// section at all. They sort below every CrossPoint row, action rows included;
+// see rebuildSettings() and LOCAL_SCOPE.md.
+bool isForkGeneralRow(const SettingInfo& setting) {
+  return setting.valuePtr == &CrossPointSettings::deviceReport || setting.valuePtr == &CrossPointSettings::devMode;
+}
 }  // namespace
 
 void SettingsActivity::rebuildSettings() {
@@ -168,12 +178,13 @@ void SettingsActivity::rebuildSettings() {
 
   for (auto& setting : all) {
     if (!include(setting)) continue;
+    // Held back rather than pushed here: the action rows below are appended
+    // after this loop and would otherwise sit underneath them.
+    if (isForkGeneralRow(setting)) continue;
     if (section == SettingsSection::Controls && setting.valuePtr == &CrossPointSettings::longPressButtonBehavior) {
       setting.nameId = StrId::STR_PAGE_TURN_LONG_PRESS;
     }
-    const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
     settings.push_back(std::move(setting));
-    if (isUiTheme) addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
   }
 
   if (section == SettingsSection::Controls && controlsGroup == ControlsGroup::Front) {
@@ -211,6 +222,13 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
   }
   addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);
+  // The fork's own rows go last, under every upstream row, so a reader looking
+  // for a CrossPoint setting never scrolls past one of ours to reach it.
+  // host-tests/settingsorder/ holds the line. See LOCAL_SCOPE.md.
+  for (auto& setting : all) {
+    if (!include(setting) || !isForkGeneralRow(setting)) continue;
+    settings.push_back(std::move(setting));
+  }
   rebuildRowItems();
 }
 
@@ -300,6 +318,15 @@ void SettingsActivity::toggleSelectedSetting() {
 
   if (setting.nameId == StrId::STR_TIME_TO_SLEEP) {
     openSleepTimeoutPicker();
+    return;
+  }
+
+  // Developer Mode is a TOGGLE so it persists and shows On/Off like any other,
+  // but selecting it opens a screen rather than flipping in place. It has to:
+  // turning it on produces a pairing code, and a code nobody can read is the
+  // same as no code at all. The screen owns the flip.
+  if (setting.nameId == StrId::STR_DEV_MODE) {
+    startActivityForResult(std::make_unique<DeveloperModeActivity>(renderer, mappedInput), nullptr);
     return;
   }
 
@@ -496,45 +523,6 @@ void SettingsActivity::toggleSelectedSetting() {
                                  rebuildSettings();
                                });
         break;
-      case SettingAction::UiFont: {
-        const auto& families = sdFontSystem.registry().getFamilies();
-        std::vector<std::string> options;
-        options.reserve(families.size() + 1);
-        options.emplace_back(tr(STR_DEFAULT_VALUE));
-        int current = 0;
-        for (const auto& fam : families) {
-          if (!SdCardFontSystem::supportsUiFont(fam)) continue;
-          if (fam.name == sdFontSystem.activeUiFontName()) current = static_cast<int>(options.size());
-          options.push_back(fam.name);
-        }
-        optionPopup.show(StrId::STR_UI_FONT, std::move(options), current, [this](const int idx) {
-          const char* name = idx == 0 ? "" : optionPopup.optionLabel(idx);
-          bool applied;
-          {
-            RenderLock lock;
-            if (strcmp(name, sdFontSystem.activeUiFontName()) == 0 && strcmp(name, SETTINGS.uiFontFamilyName) == 0)
-              return;
-            char previous[sizeof(SETTINGS.uiFontFamilyName)];
-            snprintf(previous, sizeof(previous), "%s", sdFontSystem.activeUiFontName());
-            applied = sdFontSystem.applyUiFont(renderer, name);
-            if (!applied && previous[0] != '\0') sdFontSystem.applyUiFont(renderer, previous);
-            resetUi();
-            if (!applied) {
-              const char* const errorOptions[] = {tr(STR_OK_BUTTON)};
-              optionPopup.showMessage("", tr(STR_UI_FONT_LOAD_FAILED), errorOptions, 1, 0, nullptr);
-              redrawFontPopupBackground = true;
-            }
-          }
-          if (!applied) return;
-          if (strcmp(name, SETTINGS.uiFontFamilyName) != 0) {
-            snprintf(SETTINGS.uiFontFamilyName, sizeof(SETTINGS.uiFontFamilyName), "%s", name);
-            SETTINGS.saveToFile();
-          }
-          rebuildSettings();
-        });
-        requestUpdate();
-        return;
-      }
       case SettingAction::Plugins: {
         static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
         optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
@@ -621,10 +609,6 @@ void SettingsActivity::openSleepTimeoutPicker() {
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
-  if (setting.action == SettingAction::UiFont) {
-    const char* name = sdFontSystem.activeUiFontName();
-    return name[0] == '\0' ? tr(STR_DEFAULT_VALUE) : name;
-  }
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
   if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     // Guard like the valueGetter branch below: a corrupt/migrated settings
@@ -711,11 +695,6 @@ void SettingsActivity::drawFooter() {
 }
 
 void SettingsActivity::render(RenderLock&& lock) {
-  if (std::exchange(redrawFontPopupBackground, false) && optionPopup.isActive()) {
-    renderer.clearScreen();
-    drawChrome();
-    renderUi();
-  }
   if (optionPopup.processRender(renderer, mappedInput)) return;
   UiListActivity::render(std::move(lock));
 }

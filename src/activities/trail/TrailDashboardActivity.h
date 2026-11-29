@@ -10,6 +10,7 @@ class TrailDashboardActivity final : public UiListActivity {
   explicit TrailDashboardActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : UiListActivity("TrailDashboard", renderer, mappedInput) {}
   void onEnter() override;
+  static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
  private:
   // 1 banner + 2 now + 7 sun + 1 moon + places + avalanche + 1 sync
@@ -25,6 +26,7 @@ class TrailDashboardActivity final : public UiListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   const char* headerTitle() const override;
+  void onBackButton() override;
 
   // Adds a row; returns it so the caller can fill the text buffers.
   RowText& addRow(const char* heading = nullptr);

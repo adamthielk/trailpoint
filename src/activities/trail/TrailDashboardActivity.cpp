@@ -6,7 +6,10 @@
 #include <cstdio>
 #include <cstring>
 
+#include <Memory.h>
+
 #include "MappedInputManager.h"
+#include "apps_local/Shelf.h"
 #include "TrailCragActivity.h"
 #include "components/UITheme.h"
 #include "trail/SunCalc.h"
@@ -45,7 +48,13 @@ void dayDetail(const TrailStore::Day& d, char* buf, const size_t size) {
 }
 }  // namespace
 
+std::unique_ptr<Activity> TrailDashboardActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TrailDashboardActivity>(renderer, mappedInput);
+}
+
 const char* TrailDashboardActivity::headerTitle() const { return tr(STR_TRAIL_DASHBOARD); }
+
+void TrailDashboardActivity::onBackButton() { shelf::leave(renderer, mappedInput); }
 
 void TrailDashboardActivity::onEnter() {
   TRAIL_STORE.ensureLoaded();

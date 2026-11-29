@@ -3,7 +3,6 @@
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
-#include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
 #include <Memory.h>
 #include <TrustedTime.h>
@@ -19,8 +18,7 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "XtcReaderActivity.h"
-#include "activities/RenderLock.h"
-#include "sync/ReadingSessionLog.h"
+#include "apps_local/readingstats/ReadingStatsLog.h"  // fork-local seam
 #include "util/PluginEvents.h"
 
 ReaderActivity::ReaderActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -76,10 +74,7 @@ void ReaderActivity::onEnter() {
     APP_STATE.saveToFile();
   }
 
-  {
-    RenderLock lock;
-    sdFontSystem.ensureLoaded(renderer);
-  }
+  sdFontSystem.ensureLoaded(renderer);
   applyInitialOrientation();
 
   if (!loadBook()) {
@@ -102,9 +97,6 @@ void ReaderActivity::rememberBookOnceRendered() {
 
 void ReaderActivity::onExit() {
   Activity::onExit();
-
-  // The first page can finish rendering after the last reader loop.
-  rememberBookOnceRendered();
 
   // Keep rebuildable font buffers from pinning the heap between reading sessions.
   if (auto* fontCache = renderer.getFontCacheManager()) {
@@ -138,25 +130,19 @@ void ReaderActivity::onExit() {
 void ReaderActivity::prepareForSleep() { flushReaderSession(); }
 
 void ReaderActivity::flushReaderSession() {
-  if (!readerSession.isEmitWorthy()) {
+  // fork-local seam: Reading Stats keeps every session, subscriber or not (src/apps_local/readingstats/).
+  readingstats::recordSession(bookPath, getBookTitle(), readerSession, getScreenshotInfo().endProgressPercent);
+  if (!readerSession.isEmitWorthy() || !pluginevents::anySubscriber(pluginevents::Event::ReaderSession)) {
     readerSession.reset();
     return;
   }
 
-  // The history uses the id progress sync uses, so the server files a session under the same book.
-  // Plugins always receive the binary id; hash the file only when one of the two needs it.
-  const bool subscribed = pluginevents::anySubscriber(pluginevents::Event::ReaderSession);
-  const bool binaryMatch = KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY;
-  const std::string document = (subscribed || binaryMatch) ? KOReaderDocumentId::calculate(bookPath) : std::string();
-  readingSessionLog::append(binaryMatch ? document : KOReaderDocumentId::calculateFromFilename(bookPath), bookPath,
-                            getBookTitle(), readerSession.startTime(), readerSession.durationSeconds(),
-                            readerSession.startProgressBp(), readerSession.endProgressBp());
-
+  const std::string document = KOReaderDocumentId::calculate(bookPath);
   const bool validDocument =
       document.size() == 32 && std::all_of(document.begin(), document.end(), [](const unsigned char c) {
         return std::isdigit(c) || (c >= 'a' && c <= 'f');
       });
-  if (subscribed && validDocument) {
+  if (validDocument) {
     char startTime[24];
     char endTime[24];
     char duration[16];

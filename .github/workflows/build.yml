@@ -1,5 +1,10 @@
 name: Build TrailPoint (X4 Pro)
 
+# TrailPoint is CrossPlay (github.com/ma-r-s/crossplay) plus the Trail tools.
+# Every push to main builds the X4 Pro firmware and publishes it as a release
+# tagged 1.0.<run number>, which is what Settings > Check for updates on the
+# reader looks for (src/network/ReleaseSources.h).
+
 on:
   push:
     branches: [main]
@@ -11,6 +16,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PIO_ENV: gh_release_x4pro
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,6 +30,23 @@ jobs:
           g++ -std=gnu++17 -Wall -Wextra -Werror -Itest/trailpoint/stubs -I/tmp/ArduinoJson/src -Isrc \
             test/trailpoint/trailpoint_test.cpp src/trail/SunCalc.cpp src/trail/TrailStore.cpp -o /tmp/trailpoint_test
           /tmp/trailpoint_test
+
+      - name: Set the version (1.0.<build number>)
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="1.0.${{ github.run_number }}"
+          # Only the [trailpoint] section's version line.
+          python3 - "$VERSION" <<'EOF'
+          import re, sys
+          p = "platformio.ini"
+          s = open(p).read()
+          s, n = re.subn(r"(\[trailpoint\]\nversion = )[0-9.]+", r"\g<1>" + sys.argv[1], s)
+          assert n == 1, "no [trailpoint] version line"
+          open(p, "w").write(s)
+          EOF
+          grep -A1 "^\[trailpoint\]" platformio.ini
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v6
         with:
@@ -46,37 +70,54 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: pio-trailpoint-${{ runner.os }}-${{ hashFiles('platformio.ini', 'scripts/patch_pioarduino_cache.py') }}
-          restore-keys: pio-trailpoint-${{ runner.os }}-
+          key: pio-trailpoint-cp-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-trailpoint-cp-${{ runner.os }}-
 
       - name: Pin pioarduino core inside the platform penv
         run: |
           set -euo pipefail
-          pio pkg install -e x4pro-gh_release
+          pio pkg install -e "$PIO_ENV"
           uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
 
       - name: Build X4 Pro firmware
         run: |
           set -euo pipefail
-          pio run -e x4pro-gh_release 2>&1 | tee pio.log
+          pio run -e "$PIO_ENV" 2>&1 | tee pio.log
 
-      - name: Name the firmware
-        run: cp .pio/build/x4pro-gh_release/firmware.bin trailpoint-x4pro.bin
+      - name: Package (update file + first-install full image)
+        run: |
+          set -euo pipefail
+          B=".pio/build/$PIO_ENV"
+          V="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          # The reader's updater looks for exactly this name.
+          cp "$B/firmware.bin" dist/firmware.bin
+          cp "$B/firmware.bin" dist/trailpoint-x4pro.bin
+          # Bootloader + partition table + app: the one-time USB install, which
+          # gives the 8 MB app slots CrossPlay's partition table defines.
+          ~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 \
+            merge-bin --format raw -o "dist/trailpoint-$V-x4pro-full.bin" -fm keep -fs keep -ff keep \
+            0x0 "$B/bootloader.bin" 0x8000 "$B/partitions.bin" 0x10000 "$B/firmware.bin"
+          ls -l dist
 
       - name: Upload firmware
         uses: actions/upload-artifact@v6
         with:
-          name: trailpoint-x4pro
-          path: trailpoint-x4pro.bin
+          name: trailpoint-x4pro-${{ steps.version.outputs.version }}
+          path: dist/*
           if-no-files-found: error
 
-      - name: Publish as the "latest" release (easy download)
+      - name: Publish release ${{ steps.version.outputs.version }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: TrailPoint latest build
-          prerelease: true
+          tag_name: ${{ steps.version.outputs.version }}
+          name: TrailPoint ${{ steps.version.outputs.version }}
           make_latest: true
-          files: trailpoint-x4pro.bin
+          files: dist/*
           body: |
-            Built from ${{ github.sha }}. Flash with crosspointreader.com → Flash tools → X4 Pro → Custom .bin.
+            Built from ${{ github.sha }}.
+
+            - First install (once, over USB): `trailpoint-${{ steps.version.outputs.version }}-x4pro-full.bin`, flashed at 0x0.
+            - After that: Settings → Check for updates on the reader, or copy `firmware.bin` to the SD card root and use Settings → System → SD Card Firmware Update.
+
+            Based on CrossPlay (MIT) by Mario Ruiz: https://github.com/ma-r-s/crossplay

@@ -5,8 +5,6 @@
 #include <BoardConfig.h>
 #include <Epub/ReaderRenderSpec.h>
 #include <PersistableStore.h>
-#include <SdCardFontRegistry.h>
-#include <VectorFontSupport.h>
 
 #include <cstdint>
 
@@ -30,7 +28,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     BLANK = 5,
     QUICK_RESUME = 6,
     TRANSPARENT_CUSTOM = 7,
-    COVER_TRANSPARENT = 8,
+    // CrossPlay: the note chosen in Notes, drawn live (apps_local/notes/NotesSleep.h).
+    // 8 is what devices already have saved, so it keeps 8; upstream's
+    // COVER_TRANSPARENT (8 in CrossPoint) takes the next value here.
+    NOTE = 8,
+    COVER_TRANSPARENT = 9,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
@@ -371,21 +373,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t pwrBtnFootnoteBack = 1;
   // Use book's embedded CSS styles for EPUB rendering (1 = enabled, 0 = disabled)
   uint8_t embeddedStyle = 1;
-  // Book-embedded @font-face fonts (PublisherFonts); PSRAM boards only.
-  uint8_t publisherFonts = 1;
   // Focus Reading - emphasizes the first part of words with bold
   uint8_t focusReadingEnabled = 0;
   uint8_t readerMenuStyle = READER_MENU_LIST;
   // SD card font family name (empty = use built-in fontFamily)
   char sdFontFamilyName[32] = "";
-  // SD card font family to use for the whole UI (menus, home);
-  // empty = the built-in UI font. Bound to the UI font slots at boot and on
-  // change. Independent of the reader font above.
-  char uiFontFamilyName[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
-  // Dictionary folder name under /dictionaries (empty = no dictionary).
-  // Sized to DictionaryRegistry::MAX_NAME_BYTES (checked in SettingsList.h):
-  // a UTF-8 folder name can take 2 or 3 bytes per character.
-  char dictionaryName[128] = "";
+  // Dictionary folder name under /dictionaries (empty = no dictionary)
+  char dictionaryName[32] = "";
   // Save successful dictionary lookups to vocabulary history (default off).
   uint8_t vocabularyHistoryEnabled = 0;
   // Master switch for all SD-card plugin discovery/execution. New installs keep
@@ -409,6 +403,22 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t moveFinishedToReadFolder = 0;
   // Short press Back goes to file browser instead of home (0 = disabled, 1 = enabled)
   uint8_t backShortToFileBrowser = 0;
+  // Developer Mode (0 = off, 1 = on). While on, the device joins its last Wi-Fi
+  // network at boot and keeps a paired-only control server up, so it can be
+  // reflashed and driven without a cable. Off is the shipped default and turns
+  // all of it off again; see src/DevMode.h.
+  uint8_t devMode = 0;
+  // Anonymous device info on requests to CrossPlay's own services (0 = off,
+  // 1 = on): a hashed id, the board and a small report ride as headers on
+  // requests the device was making anyway; it never makes one to report. On
+  // by default and off means nothing is added and nothing is recorded; see
+  // src/network/DeviceReport.h.
+  uint8_t deviceReport = 1;
+  // Show US-centric questions in Trivia (0 = hidden, 1 = shown). The pack ships
+  // international by default -- the levels are calibrated for an international
+  // table -- and this opts a US player back into the US-centric questions,
+  // which Trivia's chooser reads through Chooser::next(allowUsCentric).
+  uint8_t triviaShowUsCentric = 0;
   // Image rendering mode in EPUB reader
   uint8_t imageRendering = IMAGES_DISPLAY;
   // Tilt-based page turning (X3 only — requires QMI8658 IMU)

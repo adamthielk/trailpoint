@@ -18,7 +18,10 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
+#include "apps_local/Shelf.h"
 #include "trail/TrailStore.h"
+
+#include <Memory.h>
 
 namespace {
 constexpr const char* CONFIG_PATH = "/TrailPoint/config.json";
@@ -26,6 +29,10 @@ constexpr const char* SYNC_TMP_PATH = "/.crosspoint/trail-sync.json";
 constexpr const char* BOOKS_DIR = "/X4";
 constexpr int MAX_BOOKS = 8;
 }  // namespace
+
+std::unique_ptr<Activity> TrailSyncActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TrailSyncActivity>(renderer, mappedInput);
+}
 
 bool TrailSyncActivity::readConfig() {
   JsonDocument doc;
@@ -41,6 +48,11 @@ void TrailSyncActivity::onEnter() {
   TRAIL_STORE.ensureLoaded();
   booksOk = booksTotal = httpStatus = 0;
 
+  if (TRAIL_STORE.backcountry) {
+    state = BLOCKED;
+    requestUpdate();
+    return;
+  }
   if (!readConfig()) {
     state = NO_CONFIG;
     requestUpdate();
@@ -58,7 +70,7 @@ void TrailSyncActivity::onEnter() {
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
                          [this](const ActivityResult& result) {
                            if (result.isCancelled) {
-                             finish();
+                             state = LEAVING;  // leave from loop(), not from inside the callback
                              return;
                            }
                            state = SYNCING;
@@ -153,6 +165,10 @@ void TrailSyncActivity::runSync() {
 }
 
 void TrailSyncActivity::loop() {
+  if (state == LEAVING) {
+    shelf::leave(renderer, mappedInput);
+    return;
+  }
   if (state == WAITING_WIFI) return;
   if (state == SYNCING) {
     requestUpdateAndWait();
@@ -164,7 +180,7 @@ void TrailSyncActivity::loop() {
   int y = 0;
   if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
       mappedInput.wasPressed(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
-    finish();
+    shelf::leave(renderer, mappedInput);
   }
 }
 
@@ -189,6 +205,12 @@ void TrailSyncActivity::render(RenderLock&&) {
       renderer.drawCenteredText(UI_10_FONT_ID, midY + 5, line);
       snprintf(line, sizeof(line), "%d/%d %s", booksOk, booksTotal, tr(STR_TRAIL_SYNC_BOOKS_DONE));
       renderer.drawCenteredText(UI_10_FONT_ID, midY + 35, line);
+      break;
+    case BLOCKED:
+      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_TRAIL_BACKCOUNTRY_ON), true, EpdFontFamily::BOLD);
+      renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_TRAIL_SYNC_BLOCKED));
+      break;
+    case LEAVING:
       break;
     case NO_CONFIG:
       renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_TRAIL_NO_CONFIG), true, EpdFontFamily::BOLD);
@@ -215,7 +237,7 @@ void TrailSyncActivity::render(RenderLock&&) {
       break;
   }
 
-  if (state != SYNCING && state != WAITING_WIFI) {
+  if (state != SYNCING && state != WAITING_WIFI && state != LEAVING) {
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }
