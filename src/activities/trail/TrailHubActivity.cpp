@@ -21,19 +21,19 @@ TrailHubActivity::TrailHubActivity(GfxRenderer& renderer, MappedInputManager& ma
 const char* TrailHubActivity::headerTitle() const { return tr(STR_TRAIL); }
 
 void TrailHubActivity::onEnter() {
-  TRAIL.ensureLoaded();
+  TRAIL_STORE.ensureLoaded();
   refreshRows();
   UiListActivity::onEnter();
 }
 
 void TrailHubActivity::refreshRows() {
-  if (TRAIL.backcountry) {
+  if (TRAIL_STORE.backcountry) {
     snprintf(syncSubtitle_, sizeof(syncSubtitle_), "%s", tr(STR_TRAIL_SYNC_BLOCKED));
-  } else if (TRAIL.lastSync == 0) {
+  } else if (TRAIL_STORE.lastSync == 0) {
     snprintf(syncSubtitle_, sizeof(syncSubtitle_), "%s", tr(STR_TRAIL_SYNC_NEVER));
   } else {
     char when[24];
-    trailfmt::dayClock(static_cast<time_t>(TRAIL.lastSync), when, sizeof(when));
+    trailfmt::dayClock(static_cast<time_t>(TRAIL_STORE.lastSync), when, sizeof(when));
     snprintf(syncSubtitle_, sizeof(syncSubtitle_), "%s: %s", tr(STR_TRAIL_SYNC_LAST), when);
   }
 
@@ -48,7 +48,7 @@ void TrailHubActivity::refreshRows() {
   sync.subtitle = syncSubtitle_;
   sync.icon = listIconFor(UIIcon::Wifi, 32);
   sync.actionValue = ROW_SYNC;
-  sync.enabled = !TRAIL.backcountry;
+  sync.enabled = !TRAIL_STORE.backcountry;
 
   fui::ListItem& bc = rowItems_[ROW_BACKCOUNTRY];
   bc.label = tr(STR_TRAIL_BACKCOUNTRY);
@@ -56,7 +56,7 @@ void TrailHubActivity::refreshRows() {
   bc.icon = listIconFor(UIIcon::Settings, 32);
   bc.actionValue = ROW_BACKCOUNTRY;
   bc.toggle = true;
-  bc.toggleChecked = TRAIL.backcountry;
+  bc.toggleChecked = TRAIL_STORE.backcountry;
 }
 
 void TrailHubActivity::activateIndex(const int index) {
@@ -71,7 +71,7 @@ void TrailHubActivity::activateIndex(const int index) {
                              });
       break;
     case ROW_SYNC:
-      if (TRAIL.backcountry) return;
+      if (TRAIL_STORE.backcountry) return;
       startActivityForResult(std::make_unique<TrailSyncActivity>(renderer, mappedInput),
                              [this](const ActivityResult&) {
                                refreshRows();
@@ -79,7 +79,7 @@ void TrailHubActivity::activateIndex(const int index) {
                              });
       break;
     case ROW_BACKCOUNTRY:
-      TRAIL.setBackcountry(!TRAIL.backcountry);
+      TRAIL_STORE.setBackcountry(!TRAIL_STORE.backcountry);
       refreshRows();
       requestUpdate();
       break;

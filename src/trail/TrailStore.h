@@ -74,4 +74,4 @@ class TrailStore : public PersistableStore<TrailStore> {
   void readAvy(JsonArrayConst arr);
 };
 
-#define TRAIL TrailStore::getInstance()
+#define TRAIL_STORE TrailStore::getInstance()

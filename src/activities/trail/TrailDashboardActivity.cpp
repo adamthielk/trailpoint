@@ -47,7 +47,7 @@ void dayDetail(const TrailStore::Day& d, char* buf, const size_t size) {
 const char* TrailDashboardActivity::headerTitle() const { return tr(STR_TRAIL_DASHBOARD); }
 
 void TrailDashboardActivity::onEnter() {
-  TRAIL.ensureLoaded();
+  TRAIL_STORE.ensureLoaded();
   buildRows();
   UiListActivity::onEnter();
 }
@@ -64,7 +64,7 @@ TrailDashboardActivity::RowText& TrailDashboardActivity::addRow(const char* head
 
 void TrailDashboardActivity::buildRows() {
   rowCount_ = 0;
-  const TrailStore& t = TRAIL;
+  const TrailStore& t = TRAIL_STORE;
 
   if (t.backcountry) {
     RowText& r = addRow();

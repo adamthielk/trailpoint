@@ -38,7 +38,7 @@ bool TrailSyncActivity::readConfig() {
 
 void TrailSyncActivity::onEnter() {
   Activity::onEnter();
-  TRAIL.ensureLoaded();
+  TRAIL_STORE.ensureLoaded();
   booksOk = booksTotal = httpStatus = 0;
 
   if (!readConfig()) {
@@ -110,7 +110,7 @@ void TrailSyncActivity::runSync() {
   std::string bookUrls[MAX_BOOKS];
   {
     JsonDocument doc;
-    if (!PersistableStoreBase::readDocFromFile(SYNC_TMP_PATH, doc) || !TRAIL.applySync(doc)) {
+    if (!PersistableStoreBase::readDocFromFile(SYNC_TMP_PATH, doc) || !TRAIL_STORE.applySync(doc)) {
       state = FAILED;
       requestUpdate();
       return;
@@ -185,7 +185,7 @@ void TrailSyncActivity::render(RenderLock&&) {
       break;
     case SUCCESS:
       renderer.drawCenteredText(UI_12_FONT_ID, midY - 30, tr(STR_TRAIL_SYNC_OK), true, EpdFontFamily::BOLD);
-      snprintf(line, sizeof(line), "%u crags, %u avalanche zones", TRAIL.placeCount, TRAIL.avyCount);
+      snprintf(line, sizeof(line), "%u crags, %u avalanche zones", TRAIL_STORE.placeCount, TRAIL_STORE.avyCount);
       renderer.drawCenteredText(UI_10_FONT_ID, midY + 5, line);
       snprintf(line, sizeof(line), "%d/%d %s", booksOk, booksTotal, tr(STR_TRAIL_SYNC_BOOKS_DONE));
       renderer.drawCenteredText(UI_10_FONT_ID, midY + 35, line);
