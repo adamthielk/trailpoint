@@ -1,6 +1,6 @@
 # TrailPoint
 
-Adam's personal firmware for the Xteink X4 Pro. It is [CrossPlay](https://github.com/ma-r-s/crossplay) by Mario Ruiz (MIT), itself a fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), with outdoor tools added and the shelf trimmed.
+Adam's personal firmware for the Xteink X4 Pro. It is [CrossPlay](https://github.com/ma-r-s/crossplay) by Mario Ruiz (MIT), itself a fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), with outdoor tools added.
 
 **Home › Trail** (new)
 
@@ -9,9 +9,7 @@ Adam's personal firmware for the Xteink X4 Pro. It is [CrossPlay](https://github
 - **Backcountry mode**: 3-minute sleep, light capped at 30% and fully warm, sync off. Turning it off restores the previous settings.
 - **Trail theme** (Settings › UI Theme › Trail): Lyra with a ridgeline on every header.
 
-**Home › Games**: Battleship, Connections, Solitaire, Hearts, D&Diagrams, Sea Salt, Murdle, Checkers, Connect Four, Yahtzee, Knucklebones, Minesweeper, Sudoku, Forehead, Trivia, Wavelength, Wordle.
-
-**Home › Apps**: Wallpapers, Calculator, Notes, Weather. Live (send a note or picture from your phone) is inside Notes and Wallpapers.
+**Home › Games** and **Home › Apps**: everything CrossPlay ships (Chess, Connections, Wordle, Murdle, Sudoku, Solitaire, Hearts and the rest; Study, Hacker News, xkcd, Wikipedia, Weather, Notes and more). Untick any you don't want in the Games or Apps list on the reader.
 
 **Install**
 
