@@ -18,6 +18,10 @@
 #include <HalStorage.h>
 #include <Logging.h>
 
+#include <emscripten.h>
+#include <strings.h>
+
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -82,12 +86,66 @@ bool readCanned(const std::string& url, const HttpDownloader::DataCallback& onDa
   return true;
 }
 
+
+// TrailPoint: requests to the X4 bridge (/api/x4/...) go to the real network.
+// The page is served by that bridge, so they are same-origin, and a
+// synchronous XHR is allowed here because the firmware runs on a worker.
+// Returns a malloc'd buffer (caller frees) or 0, and sets *status.
+EM_JS(uint8_t*, trailpoint_xhr, (const char* url, const char* key, int* status, int* len), {
+  try {
+    var x = new XMLHttpRequest();
+    x.open("GET", UTF8ToString(url), false);
+    x.responseType = "arraybuffer";
+    var k = UTF8ToString(key);
+    if (k) x.setRequestHeader("X-Bridge-Key", k);
+    x.send(null);
+    HEAP32[status >> 2] = x.status;
+    if (x.status < 200 || x.status >= 300 || !x.response) return 0;
+    var bytes = new Uint8Array(x.response);
+    var p = _malloc(bytes.length || 1);
+    HEAPU8.set(bytes, p);
+    HEAP32[len >> 2] = bytes.length;
+    return p;
+  } catch (e) {
+    HEAP32[status >> 2] = 0;
+    return 0;
+  }
+});
+
+int lastHttpStatus = 0;
+
+bool isTrailUrl(const std::string& url) { return url.find("/api/x4/") != std::string::npos; }
+
+bool readLive(const std::string& url, const std::vector<HttpDownloader::Header>& headers,
+              const HttpDownloader::DataCallback& onData) {
+  std::string key;
+  for (const auto& h : headers) {
+    if (strcasecmp(h.first.c_str(), "X-Bridge-Key") == 0) key = h.second;
+  }
+  int status = 0;
+  int len = 0;
+  uint8_t* body = trailpoint_xhr(url.c_str(), key.c_str(), &status, &len);
+  lastHttpStatus = status;
+  if (body == nullptr) {
+    LOG_ERR("HTTPLIVE", "%s -> HTTP %d", url.c_str(), status);
+    return false;
+  }
+  bool ok = true;
+  for (int off = 0; off < len && ok; off += static_cast<int>(kChunk)) {
+    const int n = len - off < static_cast<int>(kChunk) ? len - off : static_cast<int>(kChunk);
+    ok = onData(body + off, static_cast<size_t>(n));
+  }
+  free(body);
+  LOG_INF("HTTPLIVE", "%s -> %d bytes", url.c_str(), len);
+  return ok;
+}
+
 }  // namespace
 
 // The browser build answers from files on the card, so there is no server and
 // no status line. 0 is the same value the device reports when a request never
 // got a reply, which is what a missing canned file is.
-int HttpDownloader::lastStatus() { return 0; }
+int HttpDownloader::lastStatus() { return lastHttpStatus; }
 
 // A canned answer comes from the card, so nothing is ever redirected.
 bool HttpDownloader::lastAnswerRedirected() { return false; }
@@ -142,12 +200,12 @@ bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData
 HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& url, const std::string& destPath,
                                                              ProgressCallback progress, const bool* cancelFlag,
                                                              const std::string&, const std::string&,
-                                                             const std::vector<Header>&, bool) {
+                                                             const std::vector<Header>& headers, bool) {
   HalFile out;
   if (!Storage.openFileForWrite("HTTPCAN", destPath.c_str(), out)) return FILE_ERROR;
   size_t written = 0;
   bool aborted = false;
-  const bool ok = readCanned(url, [&](const uint8_t* data, const size_t len) {
+  const HttpDownloader::DataCallback sink = [&](const uint8_t* data, const size_t len) {
     if (cancelFlag != nullptr && *cancelFlag) {
       aborted = true;
       return false;
@@ -156,7 +214,8 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     written += len;
     if (progress) progress(written, 0);
     return true;
-  });
+  };
+  const bool ok = isTrailUrl(url) ? readLive(url, headers, sink) : readCanned(url, sink);
   if (aborted) return ABORTED;
   return ok ? OK : HTTP_ERROR;
 }

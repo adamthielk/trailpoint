@@ -59,6 +59,12 @@ void TrailSyncActivity::onEnter() {
     return;
   }
 
+#ifdef __EMSCRIPTEN__
+  // Browser emulator: the page is online and serves the bridge itself.
+  state = SYNCING;
+  requestUpdate();
+  return;
+#endif
   if (WiFi.status() == WL_CONNECTED) {
     state = SYNCING;
     requestUpdate();
@@ -93,6 +99,7 @@ void TrailSyncActivity::setStep(const StrId label) {
 }
 
 void TrailSyncActivity::runSync() {
+#ifndef __EMSCRIPTEN__
   if (WiFi.status() != WL_CONNECTED) {
     state = NO_WIFI;
     requestUpdate();
@@ -103,6 +110,7 @@ void TrailSyncActivity::runSync() {
     requestUpdate();
     return;
   }
+#endif
 
   const std::vector<HttpDownloader::Header> headers = {{"X-Bridge-Key", key}};
 
@@ -154,11 +162,13 @@ void TrailSyncActivity::runSync() {
   }
 
   // 3. Clock (keeps the dashboard's sun times right)
+#ifndef __EMSCRIPTEN__
   setStep(StrId::STR_TRAIL_SYNC_CLOCK);
   if (halClock.syncFromNTP()) {
     SETTINGS.clockHasBeenSynced = 1;
     SETTINGS.saveToFile();
   }
+#endif
 
   state = SUCCESS;
   requestUpdate();

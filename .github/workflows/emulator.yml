@@ -1,0 +1,97 @@
+name: Build TrailPoint emulator
+
+# The firmware compiled to WebAssembly (tools_local/wasm/build.py, from
+# CrossPlay). Published as trailpoint-emulator.tar.gz on the "emulator"
+# prerelease; the X4 bridge on the Mac mini downloads it and serves it at
+# https://x4.adamthielk.com/emu. A prerelease, so the reader's update check
+# (releases/latest) never sees it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "lib/**"
+      - "tools_local/wasm/**"
+      - "platformio.ini"
+      - "platformio.sim.ini"
+      - "freeink-sdk"
+      - ".github/workflows/emulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trailpoint-emulator
+  cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: "6.0.6"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO and the simulator's host libraries
+        run: |
+          pip install --upgrade pip
+          pip install -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip brotli
+          sudo apt-get update && sudo apt-get install -y libsdl2-dev libssl-dev
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-trailpoint-emu-${{ runner.os }}-${{ hashFiles('platformio.ini', 'platformio.sim.ini') }}
+
+      - name: Cache emscripten
+        id: emsdk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}
+
+      - name: Install emscripten
+        if: steps.emsdk-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
+          ~/emsdk/emsdk install "$EMSDK_VERSION"
+          ~/emsdk/emsdk activate "$EMSDK_VERSION"
+
+      - name: Build the emulator
+        run: |
+          set -euo pipefail
+          pio run -e simulator_x4_pro -t compiledb
+          source ~/emsdk/emsdk_env.sh
+          python3 tools_local/wasm/build.py
+          ls -l site/emulator
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          echo "${{ github.sha }}" > site/emulator/BUILT_FROM
+          tar -czf trailpoint-emulator.tar.gz -C site/emulator .
+          ls -l trailpoint-emulator.tar.gz
+
+      - name: Publish to the emulator prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: emulator
+          name: TrailPoint emulator (for x4.adamthielk.com/emu)
+          prerelease: true
+          make_latest: false
+          files: trailpoint-emulator.tar.gz
+          body: |
+            The firmware running in a browser, built from ${{ github.sha }}.
+            The X4 bridge downloads this and serves it at https://x4.adamthielk.com/emu.
