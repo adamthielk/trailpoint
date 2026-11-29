@@ -17,6 +17,13 @@ jobs:
           submodules: recursive
           fetch-depth: 2
 
+      - name: TrailPoint logic tests (sun math, sync parsing, Backcountry mode)
+        run: |
+          git clone -q --depth 1 --branch v7.4.2 https://github.com/bblanchon/ArduinoJson.git /tmp/ArduinoJson
+          g++ -std=gnu++17 -Wall -Wextra -Werror -Itest/trailpoint/stubs -I/tmp/ArduinoJson/src -Isrc \
+            test/trailpoint/trailpoint_test.cpp src/trail/SunCalc.cpp src/trail/TrailStore.cpp -o /tmp/trailpoint_test
+          /tmp/trailpoint_test
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'

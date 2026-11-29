@@ -15,7 +15,16 @@ constexpr uint8_t BACKCOUNTRY_SLEEP_MINUTES = 3;
 constexpr uint8_t BACKCOUNTRY_MAX_BRIGHTNESS = 30;
 constexpr uint8_t BACKCOUNTRY_WARMTH = 100;
 
-void copyStr(char* dst, size_t size, const char* src) { snprintf(dst, size, "%s", src ? src : ""); }
+// Copy and truncate without splitting a UTF-8 character (a split one draws as junk).
+void copyStr(char* dst, const size_t size, const char* src) {
+  if (!src) src = "";
+  size_t n = strnlen(src, size - 1);
+  if (src[n] != '\0') {
+    while (n > 0 && (static_cast<unsigned char>(src[n]) & 0xC0) == 0x80) n--;  // back off continuation bytes
+  }
+  memcpy(dst, src, n);
+  dst[n] = '\0';
+}
 
 int clampInt(int v, int lo, int hi) { return std::max(lo, std::min(hi, v)); }
 }  // namespace
