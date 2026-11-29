@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "MappedInputManager.h"
+#include "TrailCragActivity.h"
 #include "components/UITheme.h"
 #include "trail/SunCalc.h"
 #include "trail/TrailFormat.h"
@@ -59,6 +60,7 @@ TrailDashboardActivity::RowText& TrailDashboardActivity::addRow(const char* head
   rowItems_[i] = fui::ListItem{};
   rowItems_[i].sectionHeading = heading;
   rowItems_[i].actionValue = static_cast<int16_t>(i);
+  rowPlace_[i] = -1;
   return rowText_[i];
 }
 
@@ -127,9 +129,14 @@ void TrailDashboardActivity::buildRows() {
   for (int i = 0; i < t.placeCount; i++) {
     const TrailStore::Place& p = t.places[i];
     RowText& r = addRow(i == 0 ? tr(STR_TRAIL_CRAGS) : nullptr);
+    rowPlace_[rowCount_ - 1] = static_cast<int8_t>(i);
     snprintf(r.label, sizeof(r.label), "%s", p.name);
-    if (p.dayCount == 0) continue;
+    if (p.dayCount == 0) {
+      snprintf(r.value, sizeof(r.value), "›");
+      continue;
+    }
     hiLo(p.days[0], r.value, sizeof(r.value));
+    strncat(r.value, " ›", sizeof(r.value) - strlen(r.value) - 1);
     char today[64];
     dayDetail(p.days[0], today, sizeof(today));
     size_t used = snprintf(r.subtitle, sizeof(r.subtitle), "%s", today);
@@ -166,6 +173,14 @@ void TrailDashboardActivity::buildRows() {
     rowItems_[i].value = rowText_[i].value[0] ? rowText_[i].value : nullptr;
     rowItems_[i].subtitle = rowText_[i].subtitle[0] ? rowText_[i].subtitle : nullptr;
   }
+}
+
+void TrailDashboardActivity::activateIndex(const int index) {
+  if (index < 0 || index >= rowCount_ || rowPlace_[index] < 0) return;  // only crag rows open
+  app.clearTapFlash();
+  nav.selected = index;
+  startActivityForResult(std::make_unique<TrailCragActivity>(renderer, mappedInput, rowPlace_[index]),
+                         [this](const ActivityResult&) { requestUpdate(); });
 }
 
 void TrailDashboardActivity::buildScreen(UiScreen& screen) {

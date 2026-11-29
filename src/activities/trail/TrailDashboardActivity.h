@@ -23,7 +23,7 @@ class TrailDashboardActivity final : public UiListActivity {
 
   int listCount() const override { return rowCount_; }
   void buildScreen(UiScreen& screen) override;
-  void activateIndex(int) override {}
+  void activateIndex(int index) override;
   const char* headerTitle() const override;
 
   // Adds a row; returns it so the caller can fill the text buffers.
@@ -32,5 +32,6 @@ class TrailDashboardActivity final : public UiListActivity {
 
   freeink::ui::ListItem rowItems_[MAX_ROWS]{};
   RowText rowText_[MAX_ROWS]{};
+  int8_t rowPlace_[MAX_ROWS]{};  // place index for crag rows, -1 otherwise
   int rowCount_ = 0;
 };
