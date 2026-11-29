@@ -25,11 +25,16 @@ void TrailTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const 
   const int base = rect.y + rect.height - 3;
   if (width <= 0) return;
 
+  // Keep the ridge in the bottom third of the band, clear of the battery and
+  // clock: Home's band is shorter than other screens'.
+  constexpr int kTallestPeak = 26;
+  const int maxPeak = rect.height / 3 < kTallestPeak ? rect.height / 3 : kTallestPeak;
+
   int prevX = x0;
   int prevY = base;
   for (const RidgePoint& p : RIDGE) {
     const int x = x0 + width * p.xPermille / 1000;
-    const int y = base - p.height;
+    const int y = base - p.height * maxPeak / kTallestPeak;
     renderer.drawLine(prevX, prevY, x, y, 2, true);
     prevX = x;
     prevY = y;
