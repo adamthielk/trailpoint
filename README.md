@@ -8,6 +8,7 @@ Adam's personal firmware for the Xteink X4 Pro. It is [CrossPlay](https://github
 - **Sync with Mac mini**: joins saved Wi-Fi, pulls conditions and the live books (Tasks & Meds, Sun & Conditions, Budget, Gear Locker) from the X4 bridge, sets the clock, then turns Wi-Fi off.
 - **Backcountry mode**: 3-minute sleep, light capped at 30% and fully warm, sync off. Turning it off restores the previous settings.
 - **Trail theme** (Settings › UI Theme › Trail): Lyra with a ridgeline on every header.
+- **Outdoor wallpapers** in Apps › Wallpapers: Topo, Front Range, Flatirons, Night Sky, Skin Track, Golden Hour, On Belay, Timberline (`tools_local/trail_wallpapers.py`; the X4 bridge copies them to `/wallpapers`).
 
 **Home › Games** and **Home › Apps**: everything CrossPlay ships (Chess, Connections, Wordle, Murdle, Sudoku, Solitaire, Hearts and the rest; Study, Hacker News, xkcd, Wikipedia, Weather, Notes and more). Untick any you don't want in the Games or Apps list on the reader.
 
