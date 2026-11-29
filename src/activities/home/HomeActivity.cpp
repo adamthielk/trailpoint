@@ -28,7 +28,9 @@
 #include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
-  int count = 4;  // File Browser, Library, File transfer, Settings
+  // File Browser, Library, File transfer, Trail, Settings. The cover grid has
+  // fixed tabs, so Trail is only on the list homes.
+  int count = hasTrailItem() ? 5 : 4;
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -257,12 +259,13 @@ void HomeActivity::onEnter() {
                                                             : CoverGridHomeUi::SlotTab::NONE,
                        hasContinueReading);
   } else if (hasContinueReading &&
-             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
+             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID ||
+              SETTINGS.uiTheme == CrossPointSettings::TRAIL)) {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
   const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem(), hasTrailItem());
 
   // Trigger first update
   requestUpdate();
@@ -324,7 +327,7 @@ void HomeActivity::loop() {
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
-    switch (indexToMenuItem(menuIndex, slotItem())) {
+    switch (indexToMenuItem(menuIndex, slotItem(), hasTrailItem())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
         break;
@@ -339,6 +342,9 @@ void HomeActivity::loop() {
         break;
       case HomeMenuItem::FILE_TRANSFER:
         onFileTransferOpen();
+        break;
+      case HomeMenuItem::TRAIL:
+        activityManager.goToTrail();
         break;
       case HomeMenuItem::SETTINGS_MENU:
         onSettingsOpen();
@@ -556,6 +562,10 @@ void HomeActivity::render(RenderLock&&) {
   std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
                                         tr(STR_SETTINGS_TITLE)};
   std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
+  if (hasTrailItem()) {
+    menuItems.insert(menuItems.begin() + 3, tr(STR_TRAIL));
+    menuIcons.insert(menuIcons.begin() + 3, Recent);
+  }
 
   if (slotItem() != HomeMenuItem::NONE) {
     menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));

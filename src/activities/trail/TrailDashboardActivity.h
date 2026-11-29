@@ -1,0 +1,36 @@
+#pragma once
+
+#include "activities/UiListActivity.h"
+#include "trail/TrailStore.h"
+
+// Read-only Trail Dashboard: time, sun and moon (computed on the device), and
+// the crag weather and avalanche danger cached by the last Mac mini sync.
+class TrailDashboardActivity final : public UiListActivity {
+ public:
+  explicit TrailDashboardActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : UiListActivity("TrailDashboard", renderer, mappedInput) {}
+  void onEnter() override;
+
+ private:
+  // 1 banner + 2 now + 7 sun + 1 moon + places + avalanche + 1 sync
+  static constexpr int MAX_ROWS = 12 + TrailStore::MAX_PLACES + TrailStore::MAX_AVY;
+
+  struct RowText {
+    char label[48];
+    char value[24];
+    char subtitle[96];
+  };
+
+  int listCount() const override { return rowCount_; }
+  void buildScreen(UiScreen& screen) override;
+  void activateIndex(int) override {}
+  const char* headerTitle() const override;
+
+  // Adds a row; returns it so the caller can fill the text buffers.
+  RowText& addRow(const char* heading = nullptr);
+  void buildRows();
+
+  freeink::ui::ListItem rowItems_[MAX_ROWS]{};
+  RowText rowText_[MAX_ROWS]{};
+  int rowCount_ = 0;
+};

@@ -1,3 +1,24 @@
+# TrailPoint
+
+Adam's personal fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) for the Xteink X4 Pro.
+
+**What's added**
+
+- **Trail** on the Home menu, with:
+  - **Trail Dashboard**: time, first light, sunrise, golden hours, sunset, last light and moon phase, computed on the reader (no Wi-Fi needed). Also shows crag weather and CAIC avalanche danger from the last sync.
+  - **Sync with Mac mini**: one tap joins saved Wi-Fi, pulls conditions and the live books (Tasks & Meds, Sun & Conditions, Budget, Gear Locker) from the X4 bridge, sets the clock, then turns Wi-Fi off.
+  - **Backcountry mode**: 3-minute sleep, light capped at 30% and fully warm, sync turned off. Turning it off restores the previous settings.
+- **Trail theme** (Settings › Display › UI Theme › Trail): Lyra layout with a mountain ridgeline on every header.
+
+**Setup**
+
+1. On the Mac mini: `node tools/trailpoint-config.mjs` in the x4-kit folder. Copy the `TrailPoint` folder it makes to the root of the SD card.
+2. Flash `trailpoint-x4pro.bin` from the [latest release](../../releases/tag/latest).
+
+GitHub Actions builds the firmware on every push to `main`.
+
+---
+
 # CrossPoint Reader
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
