@@ -57,6 +57,7 @@ const char* stageName(Stage s) {
 int scaleFor(Stage s, int adult) {
   switch (s) {
     case Egg:
+      return adult * 7 / 8;
     case Baby:
       return adult * 5 / 8;
     case Kid:
@@ -485,10 +486,10 @@ void PetsActivity::drawHome(int top, int bottom) {
       renderer.drawText(UI_10_FONT_ID, pad + 18, y + 44, sub, true);
       // a parade of this profile's pets (or a sample one when empty)
       int shown = 0;
-      for (int i = 0; i < kMaxPets && shown < 4; i++) {
+      for (int i = 0; i < kMaxPets && shown < 3; i++) {
         const Pet& p = world.pets[prof][i];
         if (!p.used) continue;
-        drawPet(p, prof, pad + 70 + shown * 100, y + cardH - 12, 4, false);
+        drawPet(p, prof, pad + 80 + shown * 120, y + cardH - 12, 5, false);
         shown++;
       }
       if (shown == 0) {
@@ -496,7 +497,7 @@ void PetsActivity::drawHome(int top, int bottom) {
         sample.used = true;
         sample.born = 1;
         sample.species = 0;
-        drawPet(sample, prof, sw - pad - 80, y + cardH - 12, 4, true);
+        drawPet(sample, prof, sw - pad - 90, y + cardH - 12, 5, true);
       }
       addHit(pad, y, sw - 2 * pad, cardH, ActOpenProfile, static_cast<int8_t>(k));
     } else {
@@ -507,9 +508,9 @@ void PetsActivity::drawHome(int top, int bottom) {
       Pet d, g;
       d.used = g.used = true;
       d.born = g.born = 1;
-      drawPet(d, Dinos, sw / 2 - 60, y + cardH - 16, 4, false);
+      drawPet(d, Dinos, sw / 2 - 70, y + cardH - 16, 5, false);
       g.species = 1;
-      drawPet(g, Dogs, sw / 2 + 70, y + cardH - 16, 4, true);
+      drawPet(g, Dogs, sw / 2 + 80, y + cardH - 16, 5, true);
       addHit(pad, y, sw - 2 * pad, cardH, ActOpenPark);
     }
   }
@@ -534,19 +535,11 @@ void PetsActivity::drawProfile(int top, int bottom) {
     if (!p.used) continue;
     tileAt(t++, x, y);
     renderer.drawRoundedRect(x, y, tileW, tileH, 2, 12, true);
-    drawPet(p, profile, x + tileW / 2, y + tileH - 44, 3, false);
-    renderer.drawText(UI_12_FONT_ID, x + 12, y + tileH - 40, p.name, true, EpdFontFamily::BOLD);
-    renderer.drawText(SMALL_FONT_ID, x + 12, y + tileH - 18, moodName(moodOf(p)), true);
+    drawPet(p, profile, x + tileW / 2, y + tileH - 56, 3, false);
+    renderer.drawText(UI_12_FONT_ID, x + 12, y + tileH - 54, p.name, true, EpdFontFamily::BOLD);
+    renderer.drawText(SMALL_FONT_ID, x + 12, y + tileH - 26, moodName(moodOf(p)), true);
     addHit(x, y, tileW, tileH, ActOpenRoom, static_cast<int8_t>(i));
   }
-
-  // the play room: all of this profile's pets together
-  tileAt(t++, x, y);
-  renderer.fillRoundedRect(x, y, tileW, tileH, 12, Color::Black);
-  renderer.drawText(UI_12_FONT_ID, x + 14, y + 14, tr(STR_PETS_PLAYROOM), false, EpdFontFamily::BOLD);
-  renderer.drawText(SMALL_FONT_ID, x + 14, y + 42, tr(STR_PETS_PLAYROOM_HINT), false);
-  drawSprite(kProp_ball, 7, x + tileW - 50, y + tileH - 40, 3, false, false);
-  addHit(x, y, tileW, tileH, ActOpenPlay);
 
   if (count(world, profile) < kMaxPets) {
     tileAt(t++, x, y);
@@ -557,6 +550,14 @@ void PetsActivity::drawProfile(int top, int bottom) {
     renderer.fillRect(cx - 3, cy - 18, 6, 36, true);
     addHit(x, y, tileW, tileH, ActOpenAdopt);
   }
+  // the play room: all of this profile's pets together
+  tileAt(t++, x, y);
+  renderer.fillRoundedRect(x, y, tileW, tileH, 12, Color::Black);
+  renderer.drawText(UI_12_FONT_ID, x + 14, y + 14, tr(STR_PETS_PLAYROOM), false, EpdFontFamily::BOLD);
+  renderer.drawText(SMALL_FONT_ID, x + 14, y + 42, tr(STR_PETS_PLAYROOM_HINT), false);
+  drawSprite(kProp_ball, 7, x + tileW - 50, y + tileH - 40, 3, false, false);
+  addHit(x, y, tileW, tileH, ActOpenPlay);
+
 }
 
 void PetsActivity::drawRoom(int top, int bottom) {
@@ -684,7 +685,7 @@ void PetsActivity::drawAdopt(int top, int bottom) {
   snprintf(name, sizeof(name), tr(STR_PETS_NAME), nameChoice(profile, nameIndex));
   renderer.drawText(UI_12_FONT_ID, pad + 4, ny + 14, name, true, EpdFontFamily::BOLD);
   const char* another = tr(STR_PETS_ANOTHER_NAME);
-  const int aw = renderer.getTextWidth(UI_10_FONT_ID, another, EpdFontFamily::BOLD) + 32;
+  const int aw = renderer.getTextWidth(UI_12_FONT_ID, another, EpdFontFamily::BOLD) + 36;
   drawButton(sw - pad - aw, ny, aw, 52, another, ActNextName);
 
   drawButton(pad, bottom - 76, sw - 2 * pad, 64, (profile == Dinos ? tr(STR_PETS_HATCH_EGG) : tr(STR_PETS_ADOPT)), ActDoAdopt,
