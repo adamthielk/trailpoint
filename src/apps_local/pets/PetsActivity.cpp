@@ -592,7 +592,7 @@ void PetsActivity::drawRoom(int top, int bottom) {
   } else {
     renderer.drawRoundedRect(fx - 10, floorY - 26, 90, 26, 3, 12, true);
     renderer.fillRectDither(fx - 6, floorY - 22, 82, 18, Color::LightGray);
-    renderer.drawRoundedRect(pad + 150, floorY - 18, 44, 18, 2, 6, true);
+    renderer.drawRoundedRect(pad + 36, floorY - 18, 44, 18, 2, 6, true);
   }
   // poops, in the corner
   for (int k = 0; k < p.poops; k++) drawSprite(kProp_poop, kProp_poop_h, pad + 30 + k * 52, floorY + 12, 4, k % 2, false);
@@ -719,7 +719,7 @@ void PetsActivity::drawPlay(int top, int bottom) {
   const int cellW = (sw - 2 * pad) / cols;
   const int areaTop = fenceY + 60, areaBottom = roomY + roomH - 20;
   const int rowH = (areaBottom - areaTop) / rowsN;
-  const int scale = n > 8 ? 3 : 4;
+  const int scale = n > 8 ? 5 : n > 4 ? 6 : 8;
   int ballSpot = -1;
   if (prop == Prop::Ball) ballSpot = places[kMaxGroup - 1] % (cols * rowsN);
   for (int k = 0; k < n; k++) {
