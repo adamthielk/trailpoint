@@ -34,23 +34,23 @@ const char* const* spriteFor(Profile prof, uint8_t species) {
 }
 
 const char* speciesName(Profile prof, uint8_t species) {
-  static constexpr StrId kDino[kSpecies] = {STR_PETS_SPECIES_TREX, STR_PETS_SPECIES_TRIKE, STR_PETS_SPECIES_STEGO,
-                                            STR_PETS_SPECIES_BRACHIO};
-  static constexpr StrId kDog[kSpecies] = {STR_PETS_SPECIES_LAB, STR_PETS_SPECIES_CORGI, STR_PETS_SPECIES_DOXIE,
-                                           STR_PETS_SPECIES_HUSKY};
-  return tr(prof == Dinos ? kDino[species % kSpecies] : kDog[species % kSpecies]);
+  static constexpr StrId kDino[kSpecies] = {StrId::STR_PETS_SPECIES_TREX, StrId::STR_PETS_SPECIES_TRIKE, StrId::STR_PETS_SPECIES_STEGO,
+                                            StrId::STR_PETS_SPECIES_BRACHIO};
+  static constexpr StrId kDog[kSpecies] = {StrId::STR_PETS_SPECIES_LAB, StrId::STR_PETS_SPECIES_CORGI, StrId::STR_PETS_SPECIES_DOXIE,
+                                           StrId::STR_PETS_SPECIES_HUSKY};
+  return I18N.get(prof == Dinos ? kDino[species % kSpecies] : kDog[species % kSpecies]);
 }
 
 const char* moodName(Mood m) {
-  static constexpr StrId kNames[] = {STR_PETS_MOOD_HAPPY, STR_PETS_MOOD_OKAY,  STR_PETS_MOOD_HUNGRY,
-                                     STR_PETS_MOOD_BORED, STR_PETS_MOOD_TIRED, STR_PETS_MOOD_MESSY,
-                                     STR_PETS_MOOD_ASLEEP, STR_PETS_MOOD_HATCHING};
-  return tr(kNames[m]);
+  static constexpr StrId kNames[] = {StrId::STR_PETS_MOOD_HAPPY, StrId::STR_PETS_MOOD_OKAY,  StrId::STR_PETS_MOOD_HUNGRY,
+                                     StrId::STR_PETS_MOOD_BORED, StrId::STR_PETS_MOOD_TIRED, StrId::STR_PETS_MOOD_MESSY,
+                                     StrId::STR_PETS_MOOD_ASLEEP, StrId::STR_PETS_MOOD_HATCHING};
+  return I18N.get(kNames[m]);
 }
 
 const char* stageName(Stage s) {
-  static constexpr StrId kNames[] = {STR_PETS_STAGE_EGG, STR_PETS_STAGE_BABY, STR_PETS_STAGE_KID, STR_PETS_STAGE_ADULT};
-  return tr(kNames[s]);
+  static constexpr StrId kNames[] = {StrId::STR_PETS_STAGE_EGG, StrId::STR_PETS_STAGE_BABY, StrId::STR_PETS_STAGE_KID, StrId::STR_PETS_STAGE_ADULT};
+  return I18N.get(kNames[s]);
 }
 
 // How big a pet is drawn, from its stage: babies are small and grow into the room.
@@ -224,7 +224,7 @@ void PetsActivity::act(const uint8_t action, const int8_t value) {
       break;
     case ActSleep:
       if (toggleSleep(pet) == Result::Done)
-        say(tr(pet.asleep ? STR_PETS_SAY_SLEEP : STR_PETS_SAY_WAKE), pet.name);
+        say((pet.asleep ? tr(STR_PETS_SAY_SLEEP) : tr(STR_PETS_SAY_WAKE)), pet.name);
       else {
         say(tr(STR_PETS_SAY_EGG));
         changed = false;
@@ -296,7 +296,7 @@ void PetsActivity::act(const uint8_t action, const int8_t value) {
         say(tr(STR_PETS_SAY_TREATS), nullptr, joined);
         prop = Prop::Food;
       } else {
-        say(tr(g == Group::Nap ? STR_PETS_SAY_NAP : STR_PETS_SAY_WOKE));
+        say((g == Group::Nap ? tr(STR_PETS_SAY_NAP) : tr(STR_PETS_SAY_WOKE)));
       }
       break;
     }
@@ -445,10 +445,10 @@ void PetsActivity::render(RenderLock&&) {
   char title[40];
   switch (screen) {
     case Screen::Home: snprintf(title, sizeof(title), "%s", tr(STR_PETS_TITLE)); break;
-    case Screen::Profile: snprintf(title, sizeof(title), "%s", tr(profile == Dinos ? STR_PETS_DINOS : STR_PETS_DOGS)); break;
+    case Screen::Profile: snprintf(title, sizeof(title), "%s", (profile == Dinos ? tr(STR_PETS_DINOS) : tr(STR_PETS_DOGS))); break;
     case Screen::Room:
     case Screen::Release: snprintf(title, sizeof(title), "%s", world.pets[profile][slot].name); break;
-    case Screen::Adopt: snprintf(title, sizeof(title), "%s", tr(profile == Dinos ? STR_PETS_NEW_DINO : STR_PETS_NEW_DOG)); break;
+    case Screen::Adopt: snprintf(title, sizeof(title), "%s", (profile == Dinos ? tr(STR_PETS_NEW_DINO) : tr(STR_PETS_NEW_DOG))); break;
     case Screen::Play: snprintf(title, sizeof(title), "%s", park ? tr(STR_PETS_PARK) : tr(STR_PETS_PLAYROOM)); break;
   }
 
@@ -480,7 +480,7 @@ void PetsActivity::drawHome(int top, int bottom) {
       const Profile prof = static_cast<Profile>(k);
       const int n = count(world, prof);
       snprintf(sub, sizeof(sub), tr(STR_PETS_COUNT), n);
-      renderer.drawText(UI_12_FONT_ID, pad + 18, y + 14, tr(k == 0 ? STR_PETS_DINOS : STR_PETS_DOGS), true,
+      renderer.drawText(UI_12_FONT_ID, pad + 18, y + 14, (k == 0 ? tr(STR_PETS_DINOS) : tr(STR_PETS_DOGS)), true,
                         EpdFontFamily::BOLD);
       renderer.drawText(UI_10_FONT_ID, pad + 18, y + 44, sub, true);
       // a parade of this profile's pets (or a sample one when empty)
@@ -651,7 +651,7 @@ void PetsActivity::drawRoom(int top, int bottom) {
     drawButton(pad, by, bw, bh, tr(STR_PETS_FEED), ActFeed);
     drawButton(pad + (bw + bgap), by, bw, bh, tr(STR_PETS_PLAY), ActPlay);
     drawButton(pad + 2 * (bw + bgap), by, bw, bh, tr(STR_PETS_CLEAN), ActClean, 0, p.poops > 0);
-    drawButton(pad + 3 * (bw + bgap), by, bw, bh, tr(p.asleep ? STR_PETS_WAKE : STR_PETS_SLEEP), ActSleep);
+    drawButton(pad + 3 * (bw + bgap), by, bw, bh, (p.asleep ? tr(STR_PETS_WAKE) : tr(STR_PETS_SLEEP)), ActSleep);
   }
   const char* rel = tr(STR_PETS_RELEASE);
   const int rw = renderer.getTextWidth(SMALL_FONT_ID, rel) + 24;
@@ -687,7 +687,7 @@ void PetsActivity::drawAdopt(int top, int bottom) {
   const int aw = renderer.getTextWidth(UI_10_FONT_ID, another, EpdFontFamily::BOLD) + 32;
   drawButton(sw - pad - aw, ny, aw, 52, another, ActNextName);
 
-  drawButton(pad, bottom - 76, sw - 2 * pad, 64, tr(profile == Dinos ? STR_PETS_HATCH_EGG : STR_PETS_ADOPT), ActDoAdopt,
+  drawButton(pad, bottom - 76, sw - 2 * pad, 64, (profile == Dinos ? tr(STR_PETS_HATCH_EGG) : tr(STR_PETS_ADOPT)), ActDoAdopt,
              0, true);
 }
 
@@ -756,7 +756,7 @@ void PetsActivity::drawPlay(int top, int bottom) {
   const int bw = (sw - 2 * pad - 2 * bgap) / 3;
   drawButton(pad, by, bw, bh, tr(STR_PETS_BALL), ActBall);
   drawButton(pad + bw + bgap, by, bw, bh, tr(STR_PETS_TREATS), ActTreats);
-  drawButton(pad + 2 * (bw + bgap), by, bw, bh, tr(anyAsleep ? STR_PETS_WAKE_ALL : STR_PETS_NAP), ActNap);
+  drawButton(pad + 2 * (bw + bgap), by, bw, bh, (anyAsleep ? tr(STR_PETS_WAKE_ALL) : tr(STR_PETS_NAP)), ActNap);
 }
 
 void PetsActivity::drawRelease(int top, int bottom) {
