@@ -366,8 +366,13 @@ def main():
         # a pthread 64KB, which is under what an EPUB layout pass wants.
         "-sSTACK_SIZE=4MB",
         "-sDEFAULT_PTHREAD_STACK_SIZE=4MB",
-        "-sALLOW_MEMORY_GROWTH=1",
-        "-sINITIAL_MEMORY=134217728",
+        # Fixed memory, never grown. Growing a shared memory is where browsers
+        # differ: Chrome 158 hands back a growable buffer, and the threads then
+        # read stale or garbage values (a negative function-table index, a
+        # BigInt where a number belongs) while Safari and older Chrome were
+        # fine. 256MB is far more than the reader's 8MB of PSRAM ever needs.
+        "-sALLOW_MEMORY_GROWTH=0",
+        "-sINITIAL_MEMORY=268435456",
         # The runtime must outlive main(): the firmware worker is still running
         # and every exported function below has to stay callable.
         "-sEXIT_RUNTIME=0",
