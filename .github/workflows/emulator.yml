@@ -84,15 +84,19 @@ jobs:
           tar -czf trailpoint-emulator.tar.gz -C site/emulator .
           ls -l trailpoint-emulator.tar.gz
 
-      # Branch builds are for trying things out: kept as a workflow artifact,
-      # never published, so x4.adamthielk.com only ever runs main.
-      - name: Keep the build (branches)
+      # Branch builds are for trying things out: published to a separate
+      # "emulator-test" prerelease the bridge never reads, so
+      # x4.adamthielk.com only ever runs main.
+      - name: Publish to the test prerelease (branches)
         if: github.ref != 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: softprops/action-gh-release@v2
         with:
-          name: trailpoint-emulator
-          path: trailpoint-emulator.tar.gz
-          retention-days: 7
+          tag_name: emulator-test
+          name: TrailPoint emulator, branch test build (not used by the site)
+          prerelease: true
+          make_latest: false
+          files: trailpoint-emulator.tar.gz
+          body: Built from ${{ github.ref_name }} at ${{ github.sha }}. Not served anywhere.
 
       - name: Publish to the emulator prerelease
         if: github.ref == 'refs/heads/main'
