@@ -714,17 +714,24 @@ void PetsActivity::drawPlay(int top, int bottom) {
     renderer.drawCenteredText(UI_12_FONT_ID, roomY + roomH / 2, tr(STR_PETS_ROOM_EMPTY), true);
   }
 
-  // up to 12 pets on three rows of four spots; the spots are shuffled after every game
-  const int cols = 4, rowsN = 3;
+  // More spots than pets, so shuffling moves them around; each pet fits its spot.
+  const int cols = n <= 2 ? 2 : n <= 6 ? 3 : 4;
+  const int rowsN = n <= 3 ? 2 : 3;
   const int cellW = (sw - 2 * pad) / cols;
-  const int areaTop = fenceY + 60, areaBottom = roomY + roomH - 20;
+  const int areaTop = fenceY + 50, areaBottom = roomY + roomH - 12;
   const int rowH = (areaBottom - areaTop) / rowsN;
-  const int scale = n > 8 ? 5 : n > 4 ? 6 : 8;
-  int ballSpot = -1;
-  if (prop == Prop::Ball) ballSpot = places[kMaxGroup - 1] % (cols * rowsN);
-  for (int k = 0; k < n; k++) {
-    int spot = places[k] % (cols * rowsN);
-    if (spot == ballSpot) spot = (spot + 1) % (cols * rowsN);
+  int scale = (cellW - 12) / kSpriteW;
+  if ((rowH - 22) / kSpriteH < scale) scale = (rowH - 22) / kSpriteH;
+  if (scale < 2) scale = 2;
+  // the shuffled order, keeping only spots this layout has: every pet gets its own
+  const int spots = cols * rowsN;
+  uint8_t order[kMaxGroup];
+  int m = 0;
+  for (int i = 0; i < kMaxGroup; i++)
+    if (places[i] < spots) order[m++] = places[i];
+  const int ballSpot = (prop == Prop::Ball && n < m) ? order[n] : -1;
+  for (int k = 0; k < n && k < m; k++) {
+    const int spot = order[k];
     const int cx = pad + cellW / 2 + (spot % cols) * cellW;
     const int fy = areaTop + (spot / cols + 1) * rowH;
     const Pet& p = *list[k];
