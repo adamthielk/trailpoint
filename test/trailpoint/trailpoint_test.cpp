@@ -3,6 +3,7 @@
 //
 //   g++ -std=gnu++17 -Itest/trailpoint/stubs -I<ArduinoJson>/src -Isrc
 //       test/trailpoint/trailpoint_test.cpp src/trail/SunCalc.cpp src/trail/TrailStore.cpp -o trailpoint_test
+#include "apps_local/pets/PetsCore.h"
 #include <ArduinoJson.h>
 
 #include <cstdio>
@@ -184,6 +185,39 @@ static void testBackcountry() {
   CHECK(SETTINGS.frontlightBrightness == 10 && SETTINGS.sleepTimeoutMinutes == 15);
 }
 
+// ---------- Pets ----------
+static void testPets() {
+  using namespace pets;
+  World w;
+  const uint32_t t = 1800000000u;
+  CHECK(adopt(w, Dinos, 0, "Rex", t) == 0 && adopt(w, Dogs, 2, "Max", t) == 0);
+  CHECK(isEgg(w.pets[Dinos][0]) && !isEgg(w.pets[Dogs][0]));
+  CHECK(feed(w.pets[Dinos][0]) == Result::IsEgg);
+  CHECK(pat(w.pets[Dinos][0], t) == Result::Cracked);
+  pat(w.pets[Dinos][0], t);
+  CHECK(pat(w.pets[Dinos][0], t) == Result::Hatched && !isEgg(w.pets[Dinos][0]));
+  Pet& m = w.pets[Dogs][0];
+  tick(m, t + 10 * 3600);
+  CHECK(m.food < 3000 && m.poops == 2 && moodOf(m) == Hungry);
+  feed(m);
+  CHECK(clean(m) == Result::Done && m.poops == 0);
+  toggleSleep(m);
+  tick(m, t + 20 * 3600);
+  CHECK(!m.asleep);  // woke when rested
+  CHECK(stageOf(m, t + 2 * 86400) == Kid && stageOf(m, t + 4 * 86400) == Adult);
+  Pet* both[2] = {&w.pets[Dinos][0], &m};
+  CHECK(groupAction(both, 2, Group::Ball) == 2);
+  char buf[2048];
+  CHECK(save(w, buf, sizeof(buf)) > 0);
+  World back;
+  CHECK(load(back, buf) && std::strcmp(back.pets[Dogs][0].name, "Max") == 0 && back.pets[Dogs][0].food == m.food);
+  release(back, Dogs, 0);
+  CHECK(count(back, Dogs) == 0);
+  CHECK(freeName(w, Dogs, 0) == 1);  // "Max" is taken
+  tick(m, t + 400u * 86400u);
+  CHECK(m.food == 0);  // a long absence catches up at most three days, and nobody dies
+}
+
 int main() {
   setenv("TZ", "MST7MDT,M3.2.0,M11.1.0", 1);  // Denver, as the reader sets it
   tzset();
@@ -191,6 +225,7 @@ int main() {
   testSun();
   testSync();
   testBackcountry();
+  testPets();
   std::printf("%d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;
 }
