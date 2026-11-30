@@ -383,7 +383,6 @@ def main():
         "-sASSERTIONS=0",
         # Function names stay in the wasm so a crash in a browser console names
         # the firmware function instead of a bare offset. Costs a few hundred KB.
-        "--profiling-funcs",
         # -Oz over -O2: this is a download before it is a hot loop, and an e-ink
         # frame takes 1ms either way.
         "-Oz",
