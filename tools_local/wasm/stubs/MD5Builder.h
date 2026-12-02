@@ -70,6 +70,8 @@ class MD5Builder {
     }
   }
 
+  void getBytes(uint8_t* out) const { memcpy(out, digest_, sizeof(digest_)); }
+
   String toString() const {
     char hex[33];
     for (int i = 0; i < 16; i++) snprintf(hex + i * 2, 3, "%02x", digest_[i]);

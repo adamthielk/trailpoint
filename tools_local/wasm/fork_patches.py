@@ -48,11 +48,18 @@ def vcodex(root, boydj):
     from boydj/crosspoint-simulator#cpr-vcodex, passed as the second path."""
     s = sim(root)
     b = pathlib.Path(boydj).resolve() / "src"
-    for rel in ("Esp.h", "common/FsDateTime.h", "MD5Builder_linux.h", "MD5Builder_mac.h", "esp_http_client.h"):
+    for rel in ("Esp.h", "common/FsDateTime.h", "MD5Builder_linux.h", "MD5Builder_mac.h", "esp_http_client.h",
+                "HalClock.h", "HalClock.cpp"):
         (s / rel).parent.mkdir(parents=True, exist_ok=True)
         (s / rel).write_bytes((b / rel).read_bytes())
     # freeink-sdk's ContentProtection.h is the real one; the simulator's copy redefines it.
     (s / "ContentProtection.h").unlink()
+    # TrailPoint's canned HTTP and local radio are CrossPlay pieces vcodex lacks.
+    w = "tools_local/wasm/build.py"
+    sub(root, w, '    "HttpDownloader.cpp",\n', "")
+    sub(root, w, '    SRC / "link_browser.cpp",\n    SRC / "http_canned.cpp",\n', "")
+    for name in ("bind", "inbox", "inbox_size", "deliver"):
+        sub(root, w, f'        "_crossplay_link_{name}",\n', "")
     r = s.relative_to(root)
     sub(root, r / "BoardConfig.h", "inline bool hasHomeKey()", "inline bool hasHaptics() { return false; }\ninline bool hasHomeKey()")
     sub(root, r / "WiFi.h", "  template <typename Callback>\n  void onEvent(",
