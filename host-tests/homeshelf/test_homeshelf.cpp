@@ -52,6 +52,24 @@ int main() {
       }
     }
   }
+  // TrailPoint: the list home draws Trail (folder 0) on top. Every drawn row maps to one
+  // logical row and back, and the top row opens Trail.
+  for (const bool library : {false, true}) {
+    const int upstream = homeshelf::upstreamRows(library);
+    for (int row = 0; row < upstream + kFolders; ++row) {
+      ++checks;
+      const int logical = homeshelf::logicalMenuRow(row, upstream);
+      if (homeshelf::drawnMenuRow(logical, upstream) != row || logical < 0 || logical >= upstream + kFolders) {
+        ++failures;
+        std::printf("FAIL homeshelf  Trail-first order does not round-trip at drawn row %d\n", row);
+      }
+    }
+    ++checks;
+    if (homeshelf::folderAt(homeshelf::logicalMenuRow(0, upstream), 0, library, kFolders) != 0) {
+      ++failures;
+      std::printf("FAIL homeshelf  the top row does not open Trail\n");
+    }
+  }
   // The case the report was about has to be in the table, or a sync that
   // renames the flag would leave this suite passing on nothing.
   ++checks;

@@ -311,6 +311,8 @@ void LyraTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
   }
 }
 
+const uint8_t* LyraTheme::menuIcon(const UIIcon icon) { return iconForName(icon); }
+
 void LyraTheme::drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const {
   // fork-local seam: on the menu's icon column (drawButtonMenu starts its
   // icons 16px into a row inset by the side padding), not 12px right of it.

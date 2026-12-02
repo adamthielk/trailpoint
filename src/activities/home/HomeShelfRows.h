@@ -37,4 +37,14 @@ constexpr int selectorForMenuRow(const int row, const int recentBooks, const boo
   return continueReadingInMenu ? row : row + recentBooks;
 }
 
+// TrailPoint: the list home draws Trail (the first shelf folder) as its top
+// row; the rest keep their order. Menu rows here exclude the books. `row` is
+// where a row is drawn, `logical` where indexToMenuItem()/folderAt() expect it.
+constexpr int logicalMenuRow(const int row, const int upstream) {
+  return row == 0 ? upstream : row <= upstream ? row - 1 : row;
+}
+constexpr int drawnMenuRow(const int logical, const int upstream) {
+  return logical == upstream ? 0 : logical < upstream ? logical + 1 : logical;
+}
+
 }  // namespace homeshelf

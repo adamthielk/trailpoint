@@ -277,7 +277,12 @@ void HomeActivity::onEnter() {
   }
 
   const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  // TrailPoint: the list home draws Trail first (HomeShelfRows.h); the cover grid keeps its tab order.
+  const int upstream = upstreamMenuRows();
+  const auto drawn = [this, upstream](const int logical) {
+    return coverGridUi ? logical : homeshelf::drawnMenuRow(logical, upstream);
+  };
+  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + drawn(menuItemToIndex(initialMenuItem, slotItem()));
 
   // fork-local seam: goHome() restores the selection by matching the departing
   // activity's name against HomeMenuItem, which cannot know about shelf rows,
@@ -285,7 +290,7 @@ void HomeActivity::onEnter() {
   // the shelf was what we came back from: see shelf::takeHomeReturn().
   if (shelf::takeHomeReturn()) {
     if (const int shelfRow = shelf::lastFolderOnHome(); shelfRow >= 0) {
-      selectorIndex = homeshelf::selectorForFolder(shelfRow, base, slotItem() != HomeMenuItem::NONE);
+      selectorIndex = base + drawn(homeshelf::selectorForFolder(shelfRow, base, slotItem() != HomeMenuItem::NONE) - base);
     }
   }
 
@@ -354,7 +359,9 @@ void HomeActivity::loop() {
       onRecentBookSelected(recentBooks[selectorIndex].path);
       return;
     }
-    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    const int books = static_cast<int>(recentBooks.size());
+    const int drawnRow = selectorIndex - books;
+    const int menuIndex = coverGridUi ? drawnRow : homeshelf::logicalMenuRow(drawnRow, upstreamMenuRows());
     switch (indexToMenuItem(menuIndex, slotItem())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
@@ -376,8 +383,8 @@ void HomeActivity::loop() {
         break;
       default: {
         // fork-local seam: anything past upstream's rows is a shelf folder.
-        const int shelfRow = homeshelf::folderAt(selectorIndex, static_cast<int>(recentBooks.size()),
-                                                 slotItem() != HomeMenuItem::NONE, shelf::folderCount());
+        const int shelfRow =
+            homeshelf::folderAt(books + menuIndex, books, slotItem() != HomeMenuItem::NONE, shelf::folderCount());
         if (shelfRow >= 0) shelf::openFolder(shelfRow, renderer, mappedInput);
         break;
       }
@@ -607,6 +614,13 @@ void HomeActivity::render(RenderLock&&) {
   for (int i = 0; i < shelf::folderCount(); ++i) {
     menuItems.push_back(shelf::folders()[i].title);
     menuIcons.push_back(shelf::folders()[i].icon);
+  }
+  // TrailPoint: Trail drawn first, below Continue Reading when a theme has that row (HomeShelfRows.h).
+  {
+    const int first = metrics.homeContinueReadingInMenu && !recentBooks.empty() ? 1 : 0;
+    const int trail = first + upstreamMenuRows();
+    std::rotate(menuItems.begin() + first, menuItems.begin() + trail, menuItems.begin() + trail + 1);
+    std::rotate(menuIcons.begin() + first, menuIcons.begin() + trail, menuIcons.begin() + trail + 1);
   }
 
   // --- fork-local seam ---------------------------------------------------
