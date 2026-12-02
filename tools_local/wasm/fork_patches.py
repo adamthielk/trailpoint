@@ -66,6 +66,11 @@ def vcodex(root, boydj):
         "  void setTimezone(const char* tz) { if (tz) { setenv(\"TZ\", tz, 1); tzset(); } }")
     sub(root, r / "HTTPClient.h", "  void begin(NetworkClient& client, const char* url) {\n    (void)client;\n    url_ = url ? url : \"\";\n    responseBody_.s.clear();\n    responseStream_.reset();\n    statusCode_ = 0;\n    responseComplete_ = false;\n    responseHeaders_.clear();\n  }",
         "  bool begin(NetworkClient& client, const char* url) {\n    (void)client;\n    url_ = url ? url : \"\";\n    responseBody_.s.clear();\n    responseStream_.reset();\n    statusCode_ = 0;\n    responseComplete_ = false;\n    responseHeaders_.clear();\n    return true;\n  }")
+    # vcodex compiles freeink-sdk's real content-protection code; drop the stand-ins.
+    f = s / "firmware_link_stubs.cpp"
+    t = f.read_text()
+    i, j = t.index("namespace freeink::content {"), t.index("// ---------------------------------------------------------------------------\n// MySerialImpl")
+    f.write_text(t[:i] + t[j:])
     sub(root, r / "BoardConfig.h", "inline bool hasHomeKey()", "inline bool hasHaptics() { return false; }\ninline bool hasHomeKey()")
     sub(root, r / "WiFi.h", "  template <typename Callback>\n  void onEvent(",
         "  wl_status_t begin(const char *ssid, const char *pass, int32_t, const uint8_t *, bool = true) {\n"
