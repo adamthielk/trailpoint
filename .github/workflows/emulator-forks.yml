@@ -90,6 +90,10 @@ jobs:
           set -euo pipefail
           gh release download --repo "${{ matrix.repo }}" --pattern '*Resources*.zip' --dir res
           mkdir -p "$PWD/card" && unzip -q res/*.zip -d "$PWD/card"
+          du -sh card/* | sort -h | tail -15
+          # The whole pack is ~400MB, too much to download per page load.
+          # Dictionaries and extra reader fonts stay off; apps and games stay.
+          rm -rf card/dictionaries card/fonts
           du -sh card
           cat > fw/tools_local/wasm/seed_resources.py <<EOF
           from pathlib import Path
