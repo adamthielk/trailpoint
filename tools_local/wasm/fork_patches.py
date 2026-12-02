@@ -61,6 +61,11 @@ def vcodex(root, boydj):
     for name in ("bind", "inbox", "inbox_size", "deliver"):
         sub(root, w, f'        "_crossplay_link_{name}",\n', "")
     r = s.relative_to(root)
+    sub(root, r / "HalClock.h", "  bool writeUtcTm(const struct tm& utc);",
+        "  bool writeUtcTm(const struct tm& utc);\n"
+        "  void setTimezone(const char* tz) { if (tz) { setenv(\"TZ\", tz, 1); tzset(); } }")
+    sub(root, r / "HTTPClient.h", "  void begin(NetworkClient& client, const char* url) {\n    (void)client;\n    url_ = url ? url : \"\";\n    responseBody_.s.clear();\n    responseStream_.reset();\n    statusCode_ = 0;\n    responseComplete_ = false;\n    responseHeaders_.clear();\n  }",
+        "  bool begin(NetworkClient& client, const char* url) {\n    (void)client;\n    url_ = url ? url : \"\";\n    responseBody_.s.clear();\n    responseStream_.reset();\n    statusCode_ = 0;\n    responseComplete_ = false;\n    responseHeaders_.clear();\n    return true;\n  }")
     sub(root, r / "BoardConfig.h", "inline bool hasHomeKey()", "inline bool hasHaptics() { return false; }\ninline bool hasHomeKey()")
     sub(root, r / "WiFi.h", "  template <typename Callback>\n  void onEvent(",
         "  wl_status_t begin(const char *ssid, const char *pass, int32_t, const uint8_t *, bool = true) {\n"
