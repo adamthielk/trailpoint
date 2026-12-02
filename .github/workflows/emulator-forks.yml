@@ -107,6 +107,8 @@ jobs:
           set -euo pipefail
           mkdir -p fw/tools_local
           cp -r tp/tools_local/wasm fw/tools_local/wasm
+          # The bridge serves crossplay.* as Brotli, which build.py does via this.
+          mkdir -p fw/tools_local/site && cp tp/tools_local/site/precompress.py fw/tools_local/site/
           # TrailPoint's card holds TrailPoint content; vcodex starts blank.
           rm -rf fw/tools_local/wasm/sdcard
           mkdir -p fw/tools_local/wasm/sdcard/books
