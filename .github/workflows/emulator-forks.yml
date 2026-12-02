@@ -107,6 +107,11 @@ jobs:
           rm -rf fw/tools_local/wasm/sdcard
           mkdir -p fw/tools_local/wasm/sdcard/books
           echo "Add books from the Library's On emulator box." > fw/tools_local/wasm/sdcard/books/README.txt
+          # vcodex's own simulator HAL (boydj/crosspoint-simulator#cpr-vcodex)
+          # stopped matching its firmware in September; upstream's matches.
+          sed -i 's|simulator=https://github.com/boydj/crosspoint-simulator#cpr-vcodex|simulator=https://github.com/crosspoint-reader/crosspoint-simulator#a4397d28fad79066d598c16f7ab9c13d341710cc|' fw/platformio.ini
+          sed -i 's|^  -DSIMULATOR$|  -DSIMULATOR\n  -Dmemcpy_P=memcpy|' fw/platformio.ini
+          grep -n "crosspoint-simulator\|memcpy_P" fw/platformio.ini
 
       - name: Build the emulator
         working-directory: fw
