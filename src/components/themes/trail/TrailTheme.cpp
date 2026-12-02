@@ -44,17 +44,19 @@ void drawIconColor(const GfxRenderer& renderer, const uint8_t* bitmap, const int
 
 // Home's status bar: date left, time centred, battery right, white on black.
 void drawHomeBar(const GfxRenderer& renderer, const Rect rect) {
-  const int barBottom = rect.y + rect.height;
-  renderer.fillRect(0, 0, renderer.getScreenWidth(), barBottom, true);
+  // Stops short of the band's foot so the book card below keeps a gap.
+  constexpr int kGap = 6;
+  const Rect bar{rect.x, rect.y, rect.width, rect.height - kGap};
+  renderer.fillRect(0, 0, renderer.getScreenWidth(), bar.y + bar.height, true);
   const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int textY = rect.y + (rect.height - lineHeight) / 2;
+  const int textY = bar.y + (bar.height - lineHeight) / 2;
   const int side = 18;
 
   struct tm now {};
   if (halClock.isAvailable() && halClock.localTime(now)) {
     char date[12];
     snprintf(date, sizeof(date), "%02d %s", now.tm_mday, kMonths[now.tm_mon % 12]);
-    renderer.drawText(UI_12_FONT_ID, rect.x + side, textY, date, false, EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, bar.x + side, textY, date, false, EpdFontFamily::BOLD);
     char clock[10];
     if (halClock.formatTime(clock, sizeof(clock), SETTINGS.clockFormat == 1)) {
       const int w = renderer.getTextWidth(UI_12_FONT_ID, clock, EpdFontFamily::BOLD);
@@ -66,7 +68,7 @@ void drawHomeBar(const GfxRenderer& renderer, const Rect rect) {
   const int percent = raw > 100 ? 100 : raw;
   constexpr int battW = 22, battH = 12;
   const int battX = renderer.getScreenWidth() - side - battW - 3;
-  const int battY = rect.y + (rect.height - battH) / 2;
+  const int battY = bar.y + (bar.height - battH) / 2;
   renderer.drawRect(battX, battY, battW, battH, false);
   renderer.fillRect(battX + battW, battY + 3, 3, battH - 6, false);
   const int fill = (battW - 4) * percent / 100;
@@ -75,7 +77,7 @@ void drawHomeBar(const GfxRenderer& renderer, const Rect rect) {
     char text[8];
     snprintf(text, sizeof(text), "%d%%", percent);
     const int w = renderer.getTextWidth(UI_10_FONT_ID, text);
-    renderer.drawText(UI_10_FONT_ID, battX - 6 - w, rect.y + (rect.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2,
+    renderer.drawText(UI_10_FONT_ID, battX - 6 - w, bar.y + (bar.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2,
                       text, false);
   }
 }
