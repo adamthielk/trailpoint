@@ -5,12 +5,14 @@
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <ctime>
 
 #include "CrossPointSettings.h"
 #include "components/HeaderBackTapTarget.h"
 #include "fontIds.h"
+#include "trail/TrailTopo.h"
 
 namespace {
 // Ridge profile: x as a fraction of the drawn width (per mille), height in px
@@ -37,6 +39,29 @@ void drawIconColor(const GfxRenderer& renderer, const uint8_t* bitmap, const int
     for (int col = 0; col < kIconSize; col++) {
       if (((bitmap[row * rowBytes + (col >> 3)] >> (7 - (col & 7))) & 1) == 0) {
         renderer.drawPixel(x + (kIconSize - 1 - row), y + col, black);
+      }
+    }
+  }
+}
+
+// Home's topo background. The book card is left clear here (a restored cover
+// snapshot is already on screen); the menu rows paint themselves white.
+void drawHomeTopo(const GfxRenderer& renderer) {
+  const int w = std::min(renderer.getScreenWidth(), TRAIL_TOPO_W);
+  const int h = std::min(renderer.getScreenHeight(), TRAIL_TOPO_H);
+  const auto& m = LyraMetrics::values;
+  const int cardX0 = m.contentSidePadding, cardX1 = renderer.getScreenWidth() - m.contentSidePadding;
+  const int cardY0 = m.homeTopPadding, cardY1 = m.homeTopPadding + m.homeCoverTileHeight;
+  constexpr int rowBytes = TRAIL_TOPO_W / 8;
+  for (int y = 0; y < h; ++y) {
+    const bool cardRow = y >= cardY0 && y < cardY1;
+    for (int xb = 0; xb < (w + 7) / 8; ++xb) {
+      const uint8_t bits = TRAIL_TOPO[y * rowBytes + xb];
+      if (!bits) continue;
+      for (int bit = 0; bit < 8; ++bit) {
+        const int x = xb * 8 + bit;
+        if (x >= w || !(bits & (0x80 >> bit)) || (cardRow && x >= cardX0 && x < cardX1)) continue;
+        renderer.drawPixel(x, y, true);
       }
     }
   }
@@ -88,6 +113,7 @@ void TrailTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const 
   // Home is the only header with no title, no back button and a short band.
   if (title == nullptr && !backButton && rect.height < LyraMetrics::values.headerHeight) {
     HeaderBackTapTarget::clear();
+    drawHomeTopo(renderer);
     drawHomeBar(renderer, rect);
     return;
   }
@@ -132,7 +158,7 @@ void TrailTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, const in
     const bool last = i == buttonCount - 1;
     const int boxHeight = last ? height : height + spacing;
     const bool selected = selectedIndex == i;
-    if (selected) renderer.fillRect(x, y, width, boxHeight, true);
+    renderer.fillRect(x, y, width, boxHeight, selected);  // white hides Home's topo behind the rows
     renderer.drawRect(x, y, width, boxHeight + (last ? 0 : kBorder), kBorder, true);
 
     int textX = x + 16;
