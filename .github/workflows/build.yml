@@ -91,6 +91,11 @@ jobs:
           NM=$(find ~/.platformio/packages -name "xtensa-esp32s3-elf-nm" -o -name "xtensa-esp-elf-nm" | head -1)
           echo "firmware.bin: $(stat -c %s "$B/firmware.bin") bytes (locked-unit slot: 6553600)"
           "$NM" --size-sort -S -C -r "$B/firmware.elf" | head -120 || true
+          SIZE=$(stat -c %s "$B/firmware.bin")
+          if [ "$SIZE" -gt 6553600 ]; then
+            echo "::error::firmware.bin is $SIZE bytes; a USB-locked X4 Pro only takes 6553600. Trim before releasing."
+            exit 1
+          fi
       - name: Package (update file + first-install full image)
         run: |
           set -euo pipefail

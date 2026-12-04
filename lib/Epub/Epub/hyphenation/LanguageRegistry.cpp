@@ -6,8 +6,11 @@
 #include <array>
 
 #include "HyphenationCommon.h"
-#include "generated/hyph-de.trie.h"
 #include "generated/hyph-en.trie.h"
+// TrailPoint: English hyphenation only, so the app fits a USB-locked X4 Pro's
+// 6.25 MB slot. Define HYPHENATION_ALL_LANGUAGES to bring the others back.
+#ifdef HYPHENATION_ALL_LANGUAGES
+#include "generated/hyph-de.trie.h"
 #include "generated/hyph-es.trie.h"
 #include "generated/hyph-fi.trie.h"
 #include "generated/hyph-fr.trie.h"
@@ -17,11 +20,13 @@
 #include "generated/hyph-ru.trie.h"
 #include "generated/hyph-sv.trie.h"
 #include "generated/hyph-uk.trie.h"
+#endif
 
 namespace {
 
 // English hyphenation patterns (3/3 minimum prefix/suffix length)
 LanguageHyphenator englishHyphenator(en_patterns, isLatinLetter, toLowerLatin, 3, 3);
+#ifdef HYPHENATION_ALL_LANGUAGES
 LanguageHyphenator frenchHyphenator(fr_patterns, isLatinLetter, toLowerLatin);
 LanguageHyphenator germanHyphenator(de_patterns, isLatinLetter, toLowerLatin);
 LanguageHyphenator russianHyphenator(ru_patterns, isCyrillicLetter, toLowerCyrillic);
@@ -32,7 +37,9 @@ LanguageHyphenator ukrainianHyphenator(uk_patterns, isCyrillicLetter, toLowerCyr
 LanguageHyphenator polishHyphenator(pl_patterns, isLatinLetter, toLowerLatin);
 LanguageHyphenator finnishHyphenator(fi_patterns, isLatinLetter, toLowerLatin);
 LanguageHyphenator portugueseHyphenator(pt_patterns, isLatinLetter, toLowerLatin);
+#endif
 
+#ifdef HYPHENATION_ALL_LANGUAGES
 using EntryArray = std::array<LanguageEntry, 11>;
 
 const EntryArray& entries() {
@@ -49,6 +56,14 @@ const EntryArray& entries() {
                                        {"portuguese", "pt", &portugueseHyphenator}}};
   return kEntries;
 }
+#else
+using EntryArray = std::array<LanguageEntry, 1>;
+
+const EntryArray& entries() {
+  static const EntryArray kEntries = {{{"english", "en", &englishHyphenator}}};
+  return kEntries;
+}
+#endif
 
 }  // namespace
 
