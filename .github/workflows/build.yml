@@ -84,6 +84,13 @@ jobs:
           set -euo pipefail
           pio run -e "$PIO_ENV" 2>&1 | tee pio.log
 
+      # A USB-locked X4 Pro keeps 6.25 MB app slots, so the app size matters.
+      - name: Size report (largest symbols)
+        run: |
+          B=".pio/build/$PIO_ENV"
+          NM=$(find ~/.platformio/packages -name "xtensa-esp32s3-elf-nm" -o -name "xtensa-esp-elf-nm" | head -1)
+          echo "firmware.bin: $(stat -c %s "$B/firmware.bin") bytes (locked-unit slot: 6553600)"
+          "$NM" --size-sort -S -C -r "$B/firmware.elf" | head -120 || true
       - name: Package (update file + first-install full image)
         run: |
           set -euo pipefail
