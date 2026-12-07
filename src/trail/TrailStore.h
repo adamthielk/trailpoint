@@ -13,6 +13,7 @@ class TrailStore : public PersistableStore<TrailStore> {
   static constexpr int MAX_PLACES = 6;
   static constexpr int MAX_DAYS = 3;
   static constexpr int MAX_AVY = 6;
+  static constexpr int MAX_READING = 3;
 
   struct Day {
     char day[4] = "";       // "Sat"
@@ -33,6 +34,11 @@ class TrailStore : public PersistableStore<TrailStore> {
     char zone[41] = "";
     uint8_t level = 0;      // 0 = no rating, 1..5
   };
+  // A book in progress, as crosspoint-sync last saw it (most recent first).
+  struct Reading {
+    char title[41] = "";
+    uint8_t pct = 0;        // 0..100
+  };
 
   // Backcountry mode
   bool backcountry = false;
@@ -51,6 +57,8 @@ class TrailStore : public PersistableStore<TrailStore> {
   Place places[MAX_PLACES];
   uint8_t avyCount = 0;
   Avy avy[MAX_AVY];
+  uint8_t readingCount = 0;
+  Reading reading[MAX_READING];
 
   static const char* getFilePath() { return "/.crosspoint/trail.json"; }
   void toJson(JsonDocument& doc) const;
@@ -72,6 +80,7 @@ class TrailStore : public PersistableStore<TrailStore> {
   bool loaded = false;
   void readPlaces(JsonArrayConst arr);
   void readAvy(JsonArrayConst arr);
+  void readReading(JsonArrayConst arr);
 };
 
 #define TRAIL_STORE TrailStore::getInstance()
