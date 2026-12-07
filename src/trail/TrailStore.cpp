@@ -74,6 +74,13 @@ void TrailStore::toJson(JsonDocument& doc) const {
     o["z"] = avy[i].zone;
     o["l"] = avy[i].level;
   }
+
+  JsonArray rd = doc["reading"].to<JsonArray>();
+  for (int i = 0; i < readingCount; i++) {
+    JsonObject o = rd.add<JsonObject>();
+    o["n"] = reading[i].title;
+    o["pct"] = reading[i].pct;
+  }
 }
 
 void TrailStore::readPlaces(JsonArrayConst arr) {
@@ -109,6 +116,17 @@ void TrailStore::readAvy(JsonArrayConst arr) {
   }
 }
 
+void TrailStore::readReading(JsonArrayConst arr) {
+  readingCount = 0;
+  for (JsonObjectConst o : arr) {
+    if (readingCount >= MAX_READING) break;
+    copyStr(reading[readingCount].title, sizeof(reading[readingCount].title), o["n"] | "");
+    // The bridge sends one decimal (42.4); round to a whole percent.
+    reading[readingCount].pct = static_cast<uint8_t>(clampInt(static_cast<int>((o["pct"] | 0.0f) + 0.5f), 0, 100));
+    readingCount++;
+  }
+}
+
 bool TrailStore::fromJson(JsonVariantConst doc) {
   JsonObjectConst bc = doc["backcountry"].as<JsonObjectConst>();
   backcountry = bc["on"] | false;
@@ -125,6 +143,7 @@ bool TrailStore::fromJson(JsonVariantConst doc) {
   lastSync = doc["at"] | 0u;
   readPlaces(doc["places"].as<JsonArrayConst>());
   readAvy(doc["avy"].as<JsonArrayConst>());
+  readReading(doc["reading"].as<JsonArrayConst>());
   return true;
 }
 
@@ -142,7 +161,8 @@ bool TrailStore::applySync(JsonVariantConst doc) {
   lastSync = doc["at"] | 0u;
   readPlaces(doc["places"].as<JsonArrayConst>());
   readAvy(doc["avy"].as<JsonArrayConst>());
-  LOG_INF("TRL", "Synced %u places, %u avalanche zones", placeCount, avyCount);
+  readReading(doc["reading"].as<JsonArrayConst>());
+  LOG_INF("TRL", "Synced %u places, %u avalanche zones, %u books", placeCount, avyCount, readingCount);
   return saveToFile();
 }
 

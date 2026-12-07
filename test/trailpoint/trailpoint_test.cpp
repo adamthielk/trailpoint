@@ -102,7 +102,8 @@ static const char* PAYLOAD = R"({
   {"n":"Staunton Rocks","lat":39.517,"lon":-105.398,"d":[]},
   {"n":"P4","d":[]},{"n":"P5","d":[]},{"n":"P6","d":[]},{"n":"P7 dropped","d":[]}],
  "avy":[{"z":"Front Range","l":2},{"z":"Vail & Summit County","l":3},{"z":"Sawatch","l":0},{"z":"Bad","l":9}],
- "books":[{"name":"Tasks-Meds.epub","url":"/api/x4/book/Tasks-Meds.epub"}]
+ "books":[{"name":"Tasks-Meds.epub","url":"/api/x4/book/Tasks-Meds.epub"}],
+ "reading":[{"n":"Eldo Guide","pct":42.4},{"n":"Done","pct":99.6},{"n":"Over","pct":250},{"n":"4th dropped","pct":1}]
 })";
 
 static void testSync() {
@@ -137,11 +138,15 @@ static void testSync() {
 
   CHECK(t.avyCount == 4);
   CHECK(t.avy[1].level == 3 && t.avy[3].level == 5);  // 9 clamped to 5
+  CHECK(t.readingCount == TrailStore::MAX_READING);  // 4th book dropped
+  CHECK(std::strcmp(t.reading[0].title, "Eldo Guide") == 0 && t.reading[0].pct == 42);
+  CHECK(t.reading[1].pct == 100 && t.reading[2].pct == 100);  // rounded; clamped
 
   // Saved trail.json reads back identically.
   const std::string saved = PersistableStoreBase::lastSaved;
   CHECK(t.loadFromFile());
   CHECK(t.placeCount == TrailStore::MAX_PLACES && t.places[0].days[2].hi == 31 && t.avy[0].level == 2);
+  CHECK(t.readingCount == TrailStore::MAX_READING && t.reading[0].pct == 42);
   CHECK(t.saveToFile() && PersistableStoreBase::lastSaved == saved);
 
   // Unknown payload version is refused and leaves the cache alone.

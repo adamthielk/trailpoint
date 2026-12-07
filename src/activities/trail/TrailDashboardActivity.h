@@ -4,7 +4,8 @@
 #include "trail/TrailStore.h"
 
 // Read-only Trail Dashboard: time, sun and moon (computed on the device), and
-// the crag weather and avalanche danger cached by the last Mac mini sync.
+// the crag weather, avalanche danger and books in progress cached by the last
+// Mac mini sync.
 class TrailDashboardActivity final : public UiListActivity {
  public:
   explicit TrailDashboardActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -13,8 +14,8 @@ class TrailDashboardActivity final : public UiListActivity {
   static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
  private:
-  // 1 banner + 2 now + 7 sun + 1 moon + places + avalanche + 1 sync
-  static constexpr int MAX_ROWS = 12 + TrailStore::MAX_PLACES + TrailStore::MAX_AVY;
+  // 1 banner + 2 now + 7 sun + 1 moon + places + avalanche + reading + 1 sync
+  static constexpr int MAX_ROWS = 12 + TrailStore::MAX_PLACES + TrailStore::MAX_AVY + TrailStore::MAX_READING;
 
   struct RowText {
     char label[48];

@@ -166,6 +166,13 @@ void TrailDashboardActivity::buildRows() {
     }
   }
 
+  // ----- Reading (books in progress, from crosspoint-sync via the bridge) -----
+  for (int i = 0; i < t.readingCount; i++) {
+    RowText& r = addRow(i == 0 ? tr(STR_TRAIL_READING) : nullptr);
+    snprintf(r.label, sizeof(r.label), "%s", t.reading[i].title);
+    snprintf(r.value, sizeof(r.value), "%u%%", t.reading[i].pct);
+  }
+
   // ----- Last sync -----
   {
     RowText& r = addRow();
