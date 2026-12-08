@@ -6,6 +6,8 @@
 #include <WiFi.h>
 #include <esp_sntp.h>
 
+#include "util/SntpLocked.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -2158,10 +2160,7 @@ void StudyActivity::syncTimeIfNeeded() {
   if (halClock.isAvailable()) {
     clockConfirmedByNtp = halClock.syncFromNTP();
   } else {
-    if (esp_sntp_enabled()) esp_sntp_stop();
-    esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
-    esp_sntp_setservername(0, "pool.ntp.org");
-    esp_sntp_init();
+    sntpStartLocked("pool.ntp.org");
     // Read inside the loop: sntp_get_sync_status() reports COMPLETED once and
     // then resets, so a second read after the loop always says it never came.
     for (int retry = 0; retry < 50 && !clockConfirmedByNtp; ++retry) {
