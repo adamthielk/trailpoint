@@ -54,6 +54,7 @@ void TrailStore::toJson(JsonDocument& doc) const {
     const Place& p = places[i];
     JsonObject o = arr.add<JsonObject>();
     o["n"] = p.name;
+    o["c"] = p.call;
     o["lat"] = p.lat;
     o["lon"] = p.lon;
     JsonArray days = o["d"].to<JsonArray>();
@@ -90,6 +91,7 @@ void TrailStore::readPlaces(JsonArrayConst arr) {
     Place& p = places[placeCount];
     p = Place{};
     copyStr(p.name, sizeof(p.name), o["n"] | "");
+    copyStr(p.call, sizeof(p.call), o["c"] | "");
     p.lat = o["lat"] | 0.0f;
     p.lon = o["lon"] | 0.0f;
     for (JsonObjectConst dj : o["d"].as<JsonArrayConst>()) {

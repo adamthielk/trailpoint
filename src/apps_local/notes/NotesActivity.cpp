@@ -413,6 +413,29 @@ void NotesActivity::clearDone() {
   requestUpdate();
 }
 
+void NotesActivity::untickAll() {
+  const std::string before = doc_;
+  if (notes::uncheckAll(doc_) == 0) {
+    view_ = View::Note;
+    interactionsReady_ = false;
+    requestUpdate();
+    return;
+  }
+  std::string message;
+  if (!library_.save(openName_, doc_, message)) {
+    doc_ = before;  // the file is the truth; take back what RAM claimed
+    lines_ = notes::parse(doc_);
+    rebuildRows();
+    showNotice(message);
+    return;
+  }
+  noteTop_ = 0;
+  refreshFromDoc();
+  view_ = View::Note;
+  interactionsReady_ = false;
+  requestUpdate();
+}
+
 bool NotesActivity::nameFitsBand(const std::string& name) {
   fui::GfxRendererTarget target = toybox::makeTarget(renderer);
   fui::TextStyle style;
@@ -792,6 +815,9 @@ void NotesActivity::loop() {
       return;
     case notesui::ActionClearDone:
       clearDone();
+      return;
+    case notesui::ActionUntickAll:
+      untickAll();
       return;
     case notesui::ActionSwitchKind:
       switchKind();

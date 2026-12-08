@@ -148,7 +148,8 @@ void TrailDashboardActivity::buildRows() {
     strncat(r.value, " ›", sizeof(r.value) - strlen(r.value) - 1);
     char today[64];
     dayDetail(p.days[0], today, sizeof(today));
-    size_t used = snprintf(r.subtitle, sizeof(r.subtitle), "%s", today);
+    size_t used = p.call[0] ? snprintf(r.subtitle, sizeof(r.subtitle), "%s · %s", p.call, today)
+                            : snprintf(r.subtitle, sizeof(r.subtitle), "%s", today);
     for (int d = 1; d < p.dayCount && used < sizeof(r.subtitle); d++) {
       used += snprintf(r.subtitle + used, sizeof(r.subtitle) - used, " · %s %d°/%d°", p.days[d].day, p.days[d].hi,
                        p.days[d].lo);

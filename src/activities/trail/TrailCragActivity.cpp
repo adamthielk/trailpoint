@@ -32,6 +32,11 @@ void TrailCragActivity::onEnter() {
   if (placeIndex_ >= 0 && placeIndex_ < t.placeCount) {
     const TrailStore::Place& p = t.places[placeIndex_];
 
+    if (p.call[0]) {
+      RowText& r = addRow(tr(STR_TRAIL_CONDITIONS));
+      snprintf(r.label, sizeof(r.label), "%s", p.call);
+    }
+
     // Forecast
     if (p.dayCount == 0) {
       RowText& r = addRow(tr(STR_TRAIL_FORECAST));

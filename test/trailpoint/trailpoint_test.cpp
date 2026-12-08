@@ -14,6 +14,7 @@
 
 #include "CrossPointSettings.h"
 #include "HalFrontlight.h"
+#include "trail/Hangboard.h"
 #include "trail/SunCalc.h"
 #include "trail/TrailStore.h"
 
@@ -92,7 +93,7 @@ static void testSun() {
 static const char* PAYLOAD = R"({
  "v":1,"at":1795916806,"home":{"n":"Aurora","lat":39.7294,"lon":-104.8319},
  "places":[
-  {"n":"Castlewood Canyon","lat":39.349,"lon":-104.764,"d":[
+  {"n":"Castlewood Canyon","c":"Wet conglomerate - wait and then some more","lat":39.349,"lon":-104.764,"d":[
     {"day":"Sat","s":"Mainly clear","hi":52,"lo":24,"p":0,"w":9},
     {"day":"Sun","s":"Overcast","hi":44,"lo":22,"p":10,"w":14},
     {"day":"Mon","s":"Light snow","hi":31,"lo":15,"p":70,"w":18},
@@ -116,6 +117,8 @@ static void testSync() {
   CHECK(std::strcmp(t.homeName, "Aurora") == 0);
   CHECK(t.placeCount == TrailStore::MAX_PLACES);  // 7th place dropped
   CHECK(std::strcmp(t.places[0].name, "Castlewood Canyon") == 0);
+  CHECK(std::strncmp(t.places[0].call, "Wet conglomerate", 16) == 0 && std::strlen(t.places[0].call) <= 24);
+  CHECK(t.places[2].call[0] == '\0');  // no "c": no call
   CHECK(t.places[0].dayCount == TrailStore::MAX_DAYS);  // 4th day dropped
   CHECK(t.places[0].days[2].precip == 70);
   CHECK(std::strcmp(t.places[0].days[1].day, "Sun") == 0);
@@ -223,6 +226,33 @@ static void testPets() {
   CHECK(m.food == 0);  // a long absence catches up at most three days, and nobody dies
 }
 
+static void testHangboard() {
+  using namespace hangboard;
+  const Workout& r = kWorkouts[1];  // Repeaters 7/3 x6, 6 sets, 180 s between
+  CHECK(stepAt(r, 0).phase == Phase::Ready && stepAt(r, 0).remaining == kLeadIn);
+  Step s = stepAt(r, kLeadIn);
+  CHECK(s.phase == Phase::Hang && s.set == 1 && s.rep == 1 && s.remaining == 7);
+  s = stepAt(r, kLeadIn + 7);
+  CHECK(s.phase == Phase::Rest && s.rep == 1 && s.remaining == 3);
+  s = stepAt(r, kLeadIn + 10);
+  CHECK(s.phase == Phase::Hang && s.rep == 2);
+  const uint32_t set = 6 * 7 + 5 * 3;  // 57 s, no rest after the last hang
+  s = stepAt(r, kLeadIn + set);
+  CHECK(s.phase == Phase::SetRest && s.setsDone == 1 && s.remaining == 180);
+  s = stepAt(r, kLeadIn + set + 180);
+  CHECK(s.phase == Phase::Hang && s.set == 2 && s.rep == 1);
+  CHECK(totalSeconds(r) == kLeadIn + 6 * set + 5 * 180);
+  CHECK(stepAt(r, totalSeconds(r) - 1).phase == Phase::Hang);
+  s = stepAt(r, totalSeconds(r));
+  CHECK(s.phase == Phase::Done && s.setsDone == 6);
+
+  const Workout& m = kWorkouts[2];  // max hangs: one 10 s rep, no rep rest
+  s = stepAt(m, kLeadIn + 9);
+  CHECK(s.phase == Phase::Hang && s.remaining == 1);
+  CHECK(stepAt(m, kLeadIn + 10).phase == Phase::SetRest);
+  CHECK(stepAt(m, totalSeconds(m) + 999).phase == Phase::Done);
+}
+
 int main() {
   setenv("TZ", "MST7MDT,M3.2.0,M11.1.0", 1);  // Denver, as the reader sets it
   tzset();
@@ -231,6 +261,7 @@ int main() {
   testSync();
   testBackcountry();
   testPets();
+  testHangboard();
   std::printf("%d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;
 }

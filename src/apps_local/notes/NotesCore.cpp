@@ -93,6 +93,17 @@ std::string textOf(const std::string& doc, const Line& line) {
   return doc.substr(line.textBegin, line.end - line.textBegin);
 }
 
+int uncheckAll(std::string& doc) {
+  int flipped = 0;
+  for (const Line& line : parse(doc)) {
+    if (line.isTask && line.checked) {
+      doc[line.markAt] = ' ';
+      flipped++;
+    }
+  }
+  return flipped;
+}
+
 std::vector<std::string> clearChecked(std::string& doc) {
   const std::vector<Line> lines = parse(doc);
   std::vector<std::string> removed;

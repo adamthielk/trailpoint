@@ -25,6 +25,7 @@ class TrailStore : public PersistableStore<TrailStore> {
   };
   struct Place {
     char name[41] = "";
+    char call[25] = "";  // the bridge's dry/wet call ("Dry", "Wet sandstone - wait"); "" = none
     float lat = 0;
     float lon = 0;
     uint8_t dayCount = 0;

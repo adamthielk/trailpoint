@@ -78,6 +78,10 @@ std::string textOf(const std::string& doc, const Line& line);
 // Removes every checked line and returns their texts in file order.
 std::vector<std::string> clearChecked(std::string& doc);
 
+// Unticks every task in place (one byte each) and returns how many it flipped.
+// A packing list is reused, not emptied.
+int uncheckAll(std::string& doc);
+
 // Every non-empty line that is not already a tick box becomes one, in place.
 // This is what a person typing on their phone gets, and it is why the page has
 // no syntax to teach: they write "Milk" and the reader shows a tick box.

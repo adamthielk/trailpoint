@@ -240,6 +240,14 @@ void testClearing() {
   CHECK(crlf == "- [ ] stays\r\n");
 }
 
+// Untick all flips only the marks: a packing list comes back exactly as typed.
+void testUncheckAll() {
+  std::string doc = "Crag day\r\n- [x] Rope\n  * [X] Rack\n- [ ] Water\nprose [x] stays\n";
+  CHECK(uncheckAll(doc) == 2);
+  CHECK(doc == "Crag day\r\n- [ ] Rope\n  * [ ] Rack\n- [ ] Water\nprose [x] stays\n");
+  CHECK(uncheckAll(doc) == 0);
+}
+
 // The rows a note draws, shared by the open note and the sleep screen. A blank
 // line and a marker with nothing after it are spacing, not items.
 void testDrawnLines() {
@@ -303,6 +311,7 @@ void testAsleepChoice() {
 }  // namespace
 
 int main() {
+  testUncheckAll();
   testDrawnLines();
   testAsleepChoice();
   testWhatIsATask();

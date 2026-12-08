@@ -50,6 +50,7 @@ class NotesActivity final : public Activity {
   void openDeck();
   void toggleTask(int index);
   void clearDone();
+  void untickAll();
   // Rewrites the note as the other kind: a tick box on every line, or none.
   void switchKind();
   // The Notes menu's PUT ON SLEEP SCREEN row: choose this note for the sleep
