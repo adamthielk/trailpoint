@@ -21,6 +21,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
+#include "HomeChooserActivity.h"  // TrailPoint
 #include "HomeMenuFit.h"    // fork-local seam
 #include "HomeShelfRows.h"  // fork-local
 #include "MappedInputManager.h"
@@ -29,13 +30,9 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 
-// --- fork-local seam ---------------------------------------------------
-// How many rows indexToMenuItem() walks. Never the recent books, in any theme,
-// including RoundedRaff's Continue Reading row: the dispatch has already
-// subtracted the books. See HomeShelfRows.h.
-int HomeActivity::upstreamMenuRows() const { return homeshelf::upstreamRows(slotItem() != HomeMenuItem::NONE); }
-
 int HomeActivity::getMenuItemCount() const {
+  // TrailPoint: the list home draws fixed rows (HomeShelfRows.h); the cover grid keeps upstream's count.
+  if (!coverGridUi) return static_cast<int>(recentBooks.size()) + homeshelf::LIST_ROWS;
   // --- fork-local seam ---------------------------------------------------
   // The shelf's folders (GAMES, APPS) are appended after upstream's rows, so
   // upstream's indices never shift and indexToMenuItem()/menuItemToIndex() stay
@@ -277,12 +274,12 @@ void HomeActivity::onEnter() {
   }
 
   const auto base = static_cast<int>(recentBooks.size());
-  // TrailPoint: the list home draws Trail first (HomeShelfRows.h); the cover grid keeps its tab order.
-  const int upstream = upstreamMenuRows();
-  const auto drawn = [this, upstream](const int logical) {
-    return coverGridUi ? logical : homeshelf::drawnMenuRow(logical, upstream);
-  };
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + drawn(menuItemToIndex(initialMenuItem, slotItem()));
+  // TrailPoint: the list home has its own fixed rows (HomeShelfRows.h); the cover grid keeps upstream's order.
+  if (initialMenuItem != HomeMenuItem::NONE) {
+    selectorIndex = base + (coverGridUi ? menuItemToIndex(initialMenuItem, slotItem()) : listRowFor(initialMenuItem));
+  } else {
+    selectorIndex = 0;
+  }
 
   // fork-local seam: goHome() restores the selection by matching the departing
   // activity's name against HomeMenuItem, which cannot know about shelf rows,
@@ -290,7 +287,9 @@ void HomeActivity::onEnter() {
   // the shelf was what we came back from: see shelf::takeHomeReturn().
   if (shelf::takeHomeReturn()) {
     if (const int shelfRow = shelf::lastFolderOnHome(); shelfRow >= 0) {
-      selectorIndex = base + drawn(homeshelf::selectorForFolder(shelfRow, base, slotItem() != HomeMenuItem::NONE) - base);
+      const int row = coverGridUi ? homeshelf::selectorForFolder(shelfRow, base, slotItem() != HomeMenuItem::NONE) - base
+                                  : homeshelf::listRowForFolder(shelfRow);
+      if (row >= 0) selectorIndex = base + row;
     }
   }
 
@@ -360,8 +359,11 @@ void HomeActivity::loop() {
       return;
     }
     const int books = static_cast<int>(recentBooks.size());
-    const int drawnRow = selectorIndex - books;
-    const int menuIndex = coverGridUi ? drawnRow : homeshelf::logicalMenuRow(drawnRow, upstreamMenuRows());
+    const int menuIndex = selectorIndex - books;
+    if (!coverGridUi) {
+      activateListRow(menuIndex);
+      return;
+    }
     switch (indexToMenuItem(menuIndex, slotItem())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
@@ -592,35 +594,21 @@ void HomeActivity::render(RenderLock&&) {
                  metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
                  nullptr, false);
 
-  // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
+  // TrailPoint: fixed rows, in homeshelf::ListRow order. Shelf folder titles are raw
+  // (not tr()), like upstream's shelf rows were.
+  const bool slot = slotItem() != HomeMenuItem::NONE;
+  std::vector<const char*> menuItems = {shelf::folders()[shelf::FOLDER_TRAIL].title,
+                                        shelf::folders()[shelf::FOLDER_READING].title,
+                                        tr(STR_LIBRARY),
+                                        tr(STR_GAMES_AND_APPS),
+                                        slot ? tr(STR_PLUGINS_AND_TRANSFER) : tr(STR_FILE_TRANSFER),
                                         tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
-
-  if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
-  }
+  std::vector<UIIcon> menuIcons = {Trail, Book, Library, Games, slot ? Plugins : Transfer, Settings};
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
     // Insert Continue Reading at the top if enabled in theme
     menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
     menuIcons.insert(menuIcons.begin(), Book);
-  }
-
-  // fork-local seam: the shelf's folders, appended last so upstream's indices
-  // hold. Raw titles rather than tr(): routing them through i18n would mean
-  // editing lib/I18n/translations/*.yaml per folder.
-  for (int i = 0; i < shelf::folderCount(); ++i) {
-    menuItems.push_back(shelf::folders()[i].title);
-    menuIcons.push_back(shelf::folders()[i].icon);
-  }
-  // TrailPoint: Trail drawn first, below Continue Reading when a theme has that row (HomeShelfRows.h).
-  {
-    const int first = metrics.homeContinueReadingInMenu && !recentBooks.empty() ? 1 : 0;
-    const int trail = first + upstreamMenuRows();
-    std::rotate(menuItems.begin() + first, menuItems.begin() + trail, menuItems.begin() + trail + 1);
-    std::rotate(menuIcons.begin() + first, menuIcons.begin() + trail, menuIcons.begin() + trail + 1);
   }
 
   // --- fork-local seam ---------------------------------------------------
@@ -714,3 +702,97 @@ void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
+
+// --- TrailPoint: the list home's rows (HomeShelfRows.h) -------------------
+static_assert(homeshelf::listRowForFolder(shelf::FOLDER_TRAIL) == static_cast<int>(homeshelf::ListRow::Trail) &&
+                  homeshelf::listRowForFolder(shelf::FOLDER_READING) == static_cast<int>(homeshelf::ListRow::Reading) &&
+                  homeshelf::listRowForFolder(shelf::FOLDER_GAMES) == static_cast<int>(homeshelf::ListRow::GamesApps) &&
+                  homeshelf::listRowForFolder(shelf::FOLDER_APPS) == static_cast<int>(homeshelf::ListRow::GamesApps),
+              "HomeShelfRows.h's folder numbers must match shelf::FOLDER_*");
+
+int HomeActivity::listRowFor(const HomeMenuItem item) {
+  using homeshelf::ListRow;
+  switch (item) {
+    case HomeMenuItem::LIBRARY:
+    case HomeMenuItem::FILE_BROWSER:
+      return static_cast<int>(ListRow::Library);
+    case HomeMenuItem::PLUGINS:
+    case HomeMenuItem::OPDS_BROWSER:
+    case HomeMenuItem::FILE_TRANSFER:
+      return static_cast<int>(ListRow::PluginsTransfer);
+    case HomeMenuItem::SETTINGS_MENU:
+      return static_cast<int>(ListRow::Settings);
+    default:
+      return static_cast<int>(ListRow::Trail);
+  }
+}
+
+void HomeActivity::activateListRow(const int row) {
+  using homeshelf::ListRow;
+  switch (static_cast<ListRow>(row)) {
+    case ListRow::Trail:
+      shelf::openFolder(shelf::FOLDER_TRAIL, renderer, mappedInput);
+      break;
+    case ListRow::Reading:
+      shelf::openFolder(shelf::FOLDER_READING, renderer, mappedInput);
+      break;
+    case ListRow::Library: {
+      const char* const labels[] = {tr(STR_LIBRARY), tr(STR_BROWSE_FILES)};
+      openChooser(ListRow::Library, tr(STR_LIBRARY), labels);
+      break;
+    }
+    case ListRow::GamesApps: {
+      const char* const labels[] = {shelf::folders()[shelf::FOLDER_GAMES].title,
+                                    shelf::folders()[shelf::FOLDER_APPS].title};
+      openChooser(ListRow::GamesApps, tr(STR_GAMES_AND_APPS), labels);
+      break;
+    }
+    case ListRow::PluginsTransfer: {
+      if (slotItem() == HomeMenuItem::NONE) {
+        onFileTransferOpen();
+        break;
+      }
+      const char* const labels[] = {hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER), tr(STR_FILE_TRANSFER)};
+      openChooser(ListRow::PluginsTransfer, tr(STR_PLUGINS_AND_TRANSFER), labels);
+      break;
+    }
+    case ListRow::Settings:
+      onSettingsOpen();
+      break;
+  }
+}
+
+void HomeActivity::openChooser(const homeshelf::ListRow row, const char* title,
+                               const char* const (&labels)[HomeChooserActivity::MAX_CHOICES]) {
+  auto chooser = makeUniqueNoThrow<HomeChooserActivity>(renderer, mappedInput, title, labels);
+  if (!chooser) {
+    LOG_ERR("HOME", "OOM: chooser");
+    return;
+  }
+  startActivityForResult(std::move(chooser), [this, row](const ActivityResult& result) {
+    if (result.isCancelled) return;
+    const auto* menu = std::get_if<MenuResult>(&result.data);
+    if (menu) onChoice(row, menu->action);
+  });
+}
+
+void HomeActivity::onChoice(const homeshelf::ListRow row, const int choice) {
+  using homeshelf::ListRow;
+  switch (row) {
+    case ListRow::Library:
+      choice == 0 ? onLibraryOpen() : onFileBrowserOpen();
+      break;
+    case ListRow::GamesApps:
+      shelf::openFolder(choice == 0 ? shelf::FOLDER_GAMES : shelf::FOLDER_APPS, renderer, mappedInput);
+      break;
+    case ListRow::PluginsTransfer:
+      if (choice == 0) {
+        hasPlugins ? onPluginsOpen() : onOpdsBrowserOpen();
+      } else {
+        onFileTransferOpen();
+      }
+      break;
+    default:
+      break;
+  }
+}

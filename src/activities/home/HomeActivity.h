@@ -9,6 +9,8 @@
 // the complete type wherever this header's implicit destructor instantiates,
 // and the host simulator build (libc++) instantiates it in every including TU.
 #include "RecentBooksStore.h"
+#include "HomeChooserActivity.h"  // TrailPoint
+#include "HomeShelfRows.h"        // TrailPoint
 #include "components/CoverGridHomeUi.h"
 #include "util/ButtonNavigator.h"
 
@@ -97,9 +99,13 @@ class HomeActivity final : public Activity {
   void onFileTransferOpen();
   void onOpdsBrowserOpen();
   void onPluginsOpen();
+  // TrailPoint: the list home's fixed rows (HomeShelfRows.h).
+  static int listRowFor(HomeMenuItem item);
+  void activateListRow(int row);
+  void openChooser(homeshelf::ListRow row, const char* title, const char* const (&labels)[HomeChooserActivity::MAX_CHOICES]);
+  void onChoice(homeshelf::ListRow row, int choice);
 
   int getMenuItemCount() const;
-  int upstreamMenuRows() const;  // fork-local seam
   bool storeCoverBuffer();       // Store frame buffer for cover image
   bool restoreCoverBuffer();     // Restore frame buffer from stored cover
   void freeCoverBuffer();        // Free the stored cover buffer

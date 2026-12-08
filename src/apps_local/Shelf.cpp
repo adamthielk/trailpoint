@@ -55,6 +55,7 @@
 
 // TrailPoint
 #include "../activities/trail/TrailBackcountryActivity.h"
+#include "../activities/trail/ReadingNowActivity.h"
 #include "../activities/trail/TrailDashboardActivity.h"
 #include "../activities/trail/TrailSyncActivity.h"
 #include "../trail/TrailIcons.h"
@@ -97,8 +98,6 @@ constexpr shelf::Item kApps[] = {
     {"RSS", &icon_rss_32, &RssActivity::create},
     // Card #763. Appended, like RSS, so no row above it moves.
     {"WEATHER", &icon_weather_32, &WeatherActivity::create},
-    // Card #762. Appended, for the same reason RSS was.
-    {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because
@@ -112,13 +111,23 @@ constexpr shelf::Item kTrail[] = {
     {"BACKCOUNTRY MODE", &icon_trail_backcountry_32, &TrailBackcountryActivity::create},
 };
 
+// TrailPoint: reading, its own row on Home. Reading Stats moved here from Apps.
+constexpr shelf::Item kReading[] = {
+    {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
+    {"BOOKS IN PROGRESS", &icon_trail_dash_32, &ReadingNowActivity::create},
+};
+
 constexpr shelf::Folder kFolders[] = {
     {"Trail", UIIcon::Trail, &icon_trail_32, kTrail, static_cast<int>(sizeof(kTrail) / sizeof(shelf::Item)), false},
     {"Games", UIIcon::Games, &icon_games_32, kGames, static_cast<int>(sizeof(kGames) / sizeof(shelf::Item)), true},
     {"Apps", UIIcon::Apps, &icon_apps_32, kApps, static_cast<int>(sizeof(kApps) / sizeof(shelf::Item)), false},
+    // Appended so the saved per-folder resume rows of the three above keep their slots.
+    {"Reading", UIIcon::Book, &icon_readingstats_32, kReading, static_cast<int>(sizeof(kReading) / sizeof(shelf::Item)),
+     false},
 };
 
 constexpr int kFolderCount = static_cast<int>(sizeof(kFolders) / sizeof(kFolders[0]));
+static_assert(kFolderCount == 4 && shelf::FOLDER_READING == 3, "Home's fixed rows name folders by index; see Shelf.h");
 
 // An item with no icon draws a blank gutter and nothing says so. Caught at
 // compile time rather than in a test, because a test can be forgotten and this
