@@ -25,6 +25,8 @@
 #include <driver/gpio.h>
 #include <esp_heap_caps.h>
 #include <esp_sntp.h>
+
+#include "util/SntpLocked.h"
 #include <esp_wifi.h>
 #include <soc/soc_caps.h>
 #include <time.h>
@@ -231,9 +233,7 @@ static bool finishWifiSessionWithoutRestart() {
 
   // A software reset does not cycle externally powered touch/frontlight rails.
   // Shut down the network stack in place so those peripherals retain state.
-  if (esp_sntp_enabled()) {
-    esp_sntp_stop();
-  }
+  sntpStopLocked();
   WiFi.mode(WIFI_OFF);
   delay(100);
   LOG_DBG("MAIN", "WiFi stopped without restart on touch device");

@@ -6,6 +6,8 @@
 #include <sys/time.h>
 #include <time.h>
 
+#include "../../src/util/SntpLocked.h"
+
 HalClock halClock;  // Singleton instance
 
 void HalClock::begin() {
@@ -129,9 +131,7 @@ bool HalClock::syncFromNTP() {
   constexpr int kRounds = 2;
   constexpr int kAttemptsPerRound = 80;  // x 100ms = 8s per round
   for (int round = 0; round < kRounds; ++round) {
-    if (esp_sntp_enabled()) {
-      esp_sntp_stop();
-    }
+    sntpStopLocked();
     LOG_INF("CLK", "NTP sync attempt %d/%d", round + 1, kRounds);
     configTzTime("UTC0", "pool.ntp.org", "time.nist.gov");
     for (int i = 0; i < kAttemptsPerRound; i++) {
