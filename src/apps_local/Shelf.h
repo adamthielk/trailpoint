@@ -92,6 +92,12 @@ struct Folder {
 const Folder* folders();
 int folderCount();
 
+// TrailPoint: indices into folders(), for Home's fixed rows (HomeShelfRows.h).
+constexpr int FOLDER_TRAIL = 0;
+constexpr int FOLDER_GAMES = 1;
+constexpr int FOLDER_APPS = 2;
+constexpr int FOLDER_READING = 3;
+
 // Open folder `index` from Home. Out of range is a no-op and logged.
 void openFolder(int index, GfxRenderer& renderer, MappedInputManager& mappedInput);
 

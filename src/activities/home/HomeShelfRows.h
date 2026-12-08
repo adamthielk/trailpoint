@@ -37,14 +37,22 @@ constexpr int selectorForMenuRow(const int row, const int recentBooks, const boo
   return continueReadingInMenu ? row : row + recentBooks;
 }
 
-// TrailPoint: the list home draws Trail (the first shelf folder) as its top
-// row; the rest keep their order. Menu rows here exclude the books. `row` is
-// where a row is drawn, `logical` where indexToMenuItem()/folderAt() expect it.
-constexpr int logicalMenuRow(const int row, const int upstream) {
-  return row == 0 ? upstream : row <= upstream ? row - 1 : row;
-}
-constexpr int drawnMenuRow(const int logical, const int upstream) {
-  return logical == upstream ? 0 : logical < upstream ? logical + 1 : logical;
+// TrailPoint: the list home's rows, top to bottom (under Continue Reading when
+// a theme draws it in the menu). Menu rows here exclude the books, so the
+// selector index of a row is books + row. Combined rows open a chooser
+// (HomeChooserActivity). The cover grid keeps upstream's tabs and the
+// functions above.
+enum class ListRow : int { Trail, Reading, Library, GamesApps, PluginsTransfer, Settings };
+constexpr int LIST_ROWS = 6;
+
+// The row that opens shelf folder `folder`, for putting the cursor back on it,
+// or -1. Folder numbers are shelf::FOLDER_* (Trail 0, Games 1, Apps 2,
+// Reading 3), checked against them in HomeActivity.cpp.
+constexpr int listRowForFolder(const int folder) {
+  return folder == 0                 ? static_cast<int>(ListRow::Trail)
+         : folder == 3               ? static_cast<int>(ListRow::Reading)
+         : folder == 1 || folder == 2 ? static_cast<int>(ListRow::GamesApps)
+                                     : -1;
 }
 
 }  // namespace homeshelf
