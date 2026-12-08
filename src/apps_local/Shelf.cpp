@@ -55,11 +55,13 @@
 
 // TrailPoint
 #include "../activities/trail/HangboardActivity.h"
+#include "../activities/trail/TrailBooksActivity.h"
 #include "../activities/trail/TrailBackcountryActivity.h"
 #include "../activities/trail/ReadingNowActivity.h"
 #include "../activities/trail/TrailDashboardActivity.h"
 #include "../activities/trail/TrailSyncActivity.h"
 #include "../trail/TrailIcons.h"
+#include "components/icons/listIcons.h"
 
 namespace {
 
@@ -106,11 +108,17 @@ constexpr shelf::Item kApps[] = {
 // shouts its own header, which is our side of the line. A third folder is one row here and
 // nothing else: the Home hook counts this table rather than knowing its length.
 // TrailPoint: the outdoor tools, first on Home.
+// Everything for a day out in one place; Weather, Notes and Study are also in Apps.
 constexpr shelf::Item kTrail[] = {
     {"DASHBOARD", &icon_trail_dash_32, &TrailDashboardActivity::create},
-    {"SYNC WITH MAC MINI", &icon_trail_sync_32, &TrailSyncActivity::create},
-    {"BACKCOUNTRY MODE", &icon_trail_backcountry_32, &TrailBackcountryActivity::create},
+    {"LIVE BOOKS", &icon_book_open_32, &TrailBooksActivity::createLive},
+    {"FIELD BOOKS", &icon_library_32, &TrailBooksActivity::createField},
+    {"WEATHER", &icon_weather_32, &WeatherActivity::create},
+    {"CHECKLISTS", &icon_murdle_face_clues_32, &NotesActivity::create},
+    {"FLASHCARDS", &icon_study_32, &StudyActivity::create},
     {"HANGBOARD", &icon_trail_dash_32, &HangboardActivity::create},
+    {"BACKCOUNTRY MODE", &icon_trail_backcountry_32, &TrailBackcountryActivity::create},
+    {"SYNC WITH MAC MINI", &icon_trail_sync_32, &TrailSyncActivity::create},
 };
 
 // TrailPoint: reading, its own row on Home. Reading Stats moved here from Apps.
