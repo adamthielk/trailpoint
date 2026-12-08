@@ -54,6 +54,7 @@
 #include "yahtzee/YahtzeeActivity.h"
 
 // TrailPoint
+#include "../activities/trail/HangboardActivity.h"
 #include "../activities/trail/TrailBackcountryActivity.h"
 #include "../activities/trail/ReadingNowActivity.h"
 #include "../activities/trail/TrailDashboardActivity.h"
@@ -109,6 +110,7 @@ constexpr shelf::Item kTrail[] = {
     {"DASHBOARD", &icon_trail_dash_32, &TrailDashboardActivity::create},
     {"SYNC WITH MAC MINI", &icon_trail_sync_32, &TrailSyncActivity::create},
     {"BACKCOUNTRY MODE", &icon_trail_backcountry_32, &TrailBackcountryActivity::create},
+    {"HANGBOARD", &icon_trail_dash_32, &HangboardActivity::create},
 };
 
 // TrailPoint: reading, its own row on Home. Reading Stats moved here from Apps.

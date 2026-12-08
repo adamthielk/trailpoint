@@ -1,13 +1,14 @@
 name: Build TrailPoint (X4 Pro)
 
 # TrailPoint is CrossPlay (github.com/ma-r-s/crossplay) plus the Trail tools.
-# Every push to main builds the X4 Pro firmware and publishes it as a release
+# A pull request builds and tests only. Every push to main also publishes a release
 # tagged 1.0.<run number>, which is what Settings > Check for updates on the
 # reader looks for (src/network/ReleaseSources.h).
 
 on:
   push:
     branches: [main]
+  pull_request:  # build check only: the release step below runs for main
   workflow_dispatch:
 
 permissions:
@@ -120,6 +121,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish release ${{ steps.version.outputs.version }}
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.version }}

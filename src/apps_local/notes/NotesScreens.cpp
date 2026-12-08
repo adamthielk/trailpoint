@@ -962,8 +962,11 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
       // screen to Note, so one tap is the whole job; the setting alone, with
       // no note chosen, would show the default screen and explain nothing.
       {model.shownAsleep ? "TAKE OFF SLEEP SCREEN" : "PUT ON SLEEP SCREEN", nullptr, ActionShowAsleep},
+      // Last, so leaving it out moves nothing above it. A checklist that gets
+      // packed every trip is reset, not cleared.
+      {"UNTICK ALL", "start the list over", ActionUntickAll},
   };
-  const int count = static_cast<int>(sizeof(rows) / sizeof(rows[0]));
+  const int count = static_cast<int>(sizeof(rows) / sizeof(rows[0])) - (model.isList && model.anyDone ? 0 : 1);
 
   const fui::TextStyle label = plain(toybox::kBodyFont);
   const fui::TextStyle note = plain(toybox::kTileFont);

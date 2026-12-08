@@ -58,6 +58,7 @@ enum : fui::ActionId {
   ActionUsePhone = 348,
   ActionSwitchKind = 352,
   ActionShowAsleep = 353,
+  ActionUntickAll = 354,
   ActionDismiss = 349,
 };
 
